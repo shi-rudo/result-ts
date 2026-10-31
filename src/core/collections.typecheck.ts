@@ -5,9 +5,10 @@ import {
     collectFirstOkParallelAsync,
     err,
     ok,
+    partition,
+    Result,
     sequence,
     sequenceRecord,
-    type Result,
 } from '../index';
 
 type Equal<A, B> =
@@ -160,3 +161,47 @@ sequenceRecord(resultList);
 
 // @ts-expect-error A readonly array variable belongs to sequence(), not sequenceRecord().
 sequenceRecord(readonlyResultList);
+
+// `ok()` and `err()` written inline infer their other type argument as `never`,
+// not as `any` from the `Result<any, any>` constraint of the collection.
+const sequencedInline = sequence([ok(1), err('inline-error' as const)]);
+
+type SequenceKeepsTheErrorOfAnInlineErr = Expect<Equal<typeof sequencedInline, Result<[number, never], 'inline-error'>>>;
+
+const namespaceSequencedInline = Result.sequence([ok(1), ok('a')]);
+
+type ResultSequenceGivesNeverForInlineOks = Expect<Equal<typeof namespaceSequencedInline, Result<[number, string], never>>>;
+
+const sequencedRecordInline = sequenceRecord({ id: ok(1), name: err('name-error' as const) });
+
+type SequenceRecordKeepsTheErrorOfAnInlineErr = Expect<
+    Equal<typeof sequencedRecordInline, Result<{ readonly id: number; readonly name: never }, 'name-error'>>
+>;
+
+const collectedAllErrorsInline = collectAllErrors([ok(1), err('inline-error' as const)]);
+
+type CollectAllErrorsKeepsTheErrorOfAnInlineErr = Expect<
+    Equal<typeof collectedAllErrorsInline, Result<[number, never], Array<'inline-error'>>>
+>;
+
+const collectedFirstOkInline = collectFirstOk([err('inline-error' as const), ok('a')]);
+
+type CollectFirstOkKeepsTheValueOfAnInlineOk = Expect<Equal<typeof collectedFirstOkInline, Result<string, Array<'inline-error'>>>>;
+
+const partitionedInline = partition([ok(1), err('inline-error' as const)]);
+
+type PartitionKeepsBothSidesOfInlineResults = Expect<
+    Equal<typeof partitionedInline, [oks: Array<number>, errs: Array<'inline-error'>]>
+>;
+
+const collectedFirstOkAsyncInline = collectFirstOkAsync([() => ok(1), async () => err('inline-error' as const)]);
+
+type CollectFirstOkAsyncKeepsTheValueOfAnInlineOk = Expect<
+    Equal<typeof collectedFirstOkAsyncInline, Promise<Result<number, unknown[]>>>
+>;
+
+const collectedFirstOkParallelAsyncInline = collectFirstOkParallelAsync([() => ok(1), async () => err('inline-error' as const)]);
+
+type CollectFirstOkParallelAsyncKeepsTheValueOfAnInlineOk = Expect<
+    Equal<typeof collectedFirstOkParallelAsyncInline, Promise<Result<number, unknown[]>>>
+>;
