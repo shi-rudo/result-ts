@@ -1,5 +1,6 @@
 import type { Result } from './result';
 import { ok, err } from './result';
+import { InvalidResultStateError } from '../errors';
 
 /**
  * Executes a function and catches exceptions.
@@ -17,6 +18,7 @@ export function tryCatch<T, E>(
 ): <SE>(source: Result<unknown, SE>) => Result<T, SE | E> {
     return <SE>(source: Result<unknown, SE>): Result<T, SE | E> => {
         if (source.isErr()) return source as unknown as Result<T, SE | E>;
+        if (!source.isOk()) throw new InvalidResultStateError('tryCatch');
 
         try {
             return ok<T, SE | E>(fn());

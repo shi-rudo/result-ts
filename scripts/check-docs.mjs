@@ -7,7 +7,6 @@ import { promisify } from 'node:util';
 
 const exec = promisify(execFile);
 const repoRoot = fileURLToPath(new URL('..', import.meta.url));
-const tempDir = await mkdtemp(join(tmpdir(), 'result-docs-examples-'));
 
 async function listMarkdownFiles(dir) {
     const entries = await readdir(dir, { withFileTypes: true });
@@ -19,12 +18,6 @@ async function listMarkdownFiles(dir) {
 
     return files.flat().sort();
 }
-
-const docs = [
-    'README.md',
-    ...(await listMarkdownFiles(join(repoRoot, 'docs'))).map(path => relative(repoRoot, path)),
-    ...(await listMarkdownFiles(join(repoRoot, 'skills'))).map(path => relative(repoRoot, path)),
-];
 
 function extractTypeScriptBlocks(markdown, sourcePath) {
     const blocks = [];
@@ -66,15 +59,36 @@ function extractEntryHead(text) {
     return head === null ? null : head[0];
 }
 
-// A span that starts with a dot documents a method of a Result instance, not a
-// module export. The method claims the import of the Result type instead.
-function extractApiEntryNames(markdown, sourcePath) {
+const RESULT_OWNER = { name: 'Result', type: 'Result<unknown, unknown>' };
+
+// A heading that is one code span with a type name, such as
+// `` ## `ErrorMatchBuilder<E, R>` ``, owns the method entries below it. Every
+// other heading gives them back to Result. The check fills each type
+// parameter with `any`, because only the existence of the method counts.
+function extractMethodOwner(text) {
+    const heading = /^#{1,6}\s+(.*)$/.exec(text);
+    if (!heading) return null;
+
+    const owner = /^`([A-Za-z_$][\w$]*)(?:<([^<>`]+)>)?`\s*$/.exec(heading[1].trim());
+    if (!owner) return RESULT_OWNER;
+
+    const [, name, parameters] = owner;
+    if (parameters === undefined) return { name, type: name };
+    return { name, type: `${name}<${parameters.split(',').map(() => 'any').join(', ')}>` };
+}
+
+// A span that starts with a dot documents a method of an instance, not a
+// module export. The method claims the import of its owner type instead.
+export function extractApiEntryNames(markdown, sourcePath) {
     const names = [];
+    let owner = RESULT_OWNER;
 
     // A fenced block is compiled as an example, so its lines are not entries.
     const withoutFences = markdown.replaceAll(/^```[\s\S]*?^```/gm, match => match.replaceAll(/[^\n]/g, ''));
 
     withoutFences.split('\n').forEach((text, index) => {
+        owner = extractMethodOwner(text) ?? owner;
+
         const head = extractEntryHead(text);
         if (head === null) return;
 
@@ -83,7 +97,7 @@ function extractApiEntryNames(markdown, sourcePath) {
 
             const method = /^\.([A-Za-z_$][\w$]*)(?:\s*[(<].*)?$/.exec(span);
             if (method) {
-                names.push({ sourcePath, line: index + 1, name: 'Result', method: method[1] });
+                names.push({ sourcePath, line: index + 1, name: owner.name, ownerType: owner.type, method: method[1] });
                 continue;
             }
 
@@ -95,6 +109,43 @@ function extractApiEntryNames(markdown, sourcePath) {
     });
 
     return names;
+}
+
+// Builds the snippet that proves every documented name exists, and the doc
+// location of each snippet line. A documented member such as `Result.try(fn)`
+// needs the value import, so that `typeof` can prove the member exists. Every
+// other name is checked as a type import, which also covers the type-only
+// exports. A documented method such as `.unwrap()` must exist as a property of
+// its owner type.
+export function buildNameChecks(entryNames) {
+    const namesWithMember = new Set(entryNames.filter(entry => entry.member).map(entry => entry.name));
+    const lines = [];
+    const locations = [];
+    const declared = new Set();
+
+    // A name that two entries document gets one line, mapped to the first
+    // entry. A second line would declare the same type alias twice.
+    const declareOnce = (line, entry) => {
+        if (declared.has(line)) return;
+        declared.add(line);
+        lines.push(line);
+        locations.push(`${entry.sourcePath}:${entry.line}`);
+    };
+
+    for (const entry of entryNames) {
+        const kind = namesWithMember.has(entry.name) ? 'import' : 'import type';
+        declareOnce(`${kind} { ${entry.name} } from '@shirudo/result';`, entry);
+
+        if (entry.member) {
+            declareOnce(`type Check_${entry.name}_${entry.member} = typeof ${entry.name}.${entry.member};`, entry);
+        }
+
+        if (entry.method) {
+            declareOnce(`type Check_${entry.name}_method_${entry.method} = ${entry.ownerType}['${entry.method}'];`, entry);
+        }
+    }
+
+    return { lines, locations };
 }
 
 // The class table and the code list of errors.md claim to be the reference of
@@ -121,10 +172,10 @@ function rewriteSnippetLocations(output, sourceByLocation) {
     });
 }
 
-async function run(command, args) {
+async function run(command, args, cwd) {
     try {
         return await exec(command, args, {
-            cwd: tempDir,
+            cwd,
             maxBuffer: 1024 * 1024,
         });
     } catch (error) {
@@ -136,96 +187,83 @@ async function run(command, args) {
     }
 }
 
-try {
-    const scopedDir = join(tempDir, 'node_modules', '@shirudo');
-    await mkdir(scopedDir, { recursive: true });
-    await symlink(repoRoot, join(scopedDir, 'result'), 'dir');
-    await writeFile(join(tempDir, 'package.json'), JSON.stringify({ type: 'module' }, null, 2));
-
-    await checkErrorReferenceIsComplete();
-
-    const snippetPaths = [];
-    const sourceByLocation = new Map();
-
-    for (const doc of docs) {
-        const markdown = await readFile(join(repoRoot, doc), 'utf8');
-        const blocks = extractTypeScriptBlocks(markdown, doc);
-
-        for (const [index, block] of blocks.entries()) {
-            const snippetPath = join(tempDir, 'snippets', `${doc.replaceAll('/', '__')}.${index + 1}.ts`);
-            await mkdir(dirname(snippetPath), { recursive: true });
-            await writeFile(snippetPath, [
-                `// Source: ${block.sourcePath}:${block.line}`,
-                block.code,
-                '',
-            ].join('\n'));
-            snippetPaths.push(relative(tempDir, snippetPath));
-        }
-
-        if (!doc.startsWith('docs/api/')) continue;
-
-        // Every documented name must be importable from the root entry, which
-        // re-exports the errors, operators and collections entries.
-        const entryNames = extractApiEntryNames(markdown, doc);
-        if (entryNames.length === 0) continue;
-
-        // A documented member such as `Result.try(fn)` needs the value import, so
-        // that `typeof` can prove the member exists. Every other name is checked
-        // as a type import, which also covers the type-only exports. A documented
-        // method such as `.unwrap()` must exist as a property of the Result type.
-        const namesWithMember = new Set(entryNames.filter(entry => entry.member).map(entry => entry.name));
-        const lines = [];
-        const locations = [];
-        const imported = new Set();
-
-        for (const entry of entryNames) {
-            if (!imported.has(entry.name)) {
-                imported.add(entry.name);
-                const kind = namesWithMember.has(entry.name) ? 'import' : 'import type';
-                lines.push(`${kind} { ${entry.name} } from '@shirudo/result';`);
-                locations.push(`${entry.sourcePath}:${entry.line}`);
-            }
-
-            if (entry.member) {
-                lines.push(`type Check_${entry.name}_${entry.member} = typeof ${entry.name}.${entry.member};`);
-                locations.push(`${entry.sourcePath}:${entry.line}`);
-            }
-
-            if (entry.method) {
-                lines.push(`type Check_method_${entry.method} = Result<unknown, unknown>['${entry.method}'];`);
-                locations.push(`${entry.sourcePath}:${entry.line}`);
-            }
-        }
-
-        const snippetPath = join(tempDir, 'snippets', `${doc.replaceAll('/', '__')}.names.ts`);
-        await mkdir(dirname(snippetPath), { recursive: true });
-        await writeFile(snippetPath, [...lines, ''].join('\n'));
-
-        const snippetRelativePath = relative(tempDir, snippetPath);
-        locations.forEach((source, index) => {
-            sourceByLocation.set(`${snippetRelativePath.replaceAll('\\', '/')}:${index + 1}`, source);
-        });
-        snippetPaths.push(snippetRelativePath);
-    }
-
-    await writeFile(join(tempDir, 'tsconfig.json'), JSON.stringify({
-        compilerOptions: {
-            strict: true,
-            target: 'ES2022',
-            module: 'NodeNext',
-            moduleResolution: 'NodeNext',
-            lib: ['ES2022', 'DOM'],
-            skipLibCheck: false,
-            noEmit: true,
-        },
-        include: snippetPaths,
-    }, null, 2));
+async function main() {
+    const tempDir = await mkdtemp(join(tmpdir(), 'result-docs-examples-'));
+    const docs = [
+        'README.md',
+        ...(await listMarkdownFiles(join(repoRoot, 'docs'))).map(path => relative(repoRoot, path)),
+        ...(await listMarkdownFiles(join(repoRoot, 'skills'))).map(path => relative(repoRoot, path)),
+    ];
 
     try {
-        await run('node', [join(repoRoot, 'node_modules/typescript/bin/tsc'), '-p', 'tsconfig.json']);
-    } catch (error) {
-        throw new Error(rewriteSnippetLocations(error.message, sourceByLocation));
+        const scopedDir = join(tempDir, 'node_modules', '@shirudo');
+        await mkdir(scopedDir, { recursive: true });
+        await symlink(repoRoot, join(scopedDir, 'result'), 'dir');
+        await writeFile(join(tempDir, 'package.json'), JSON.stringify({ type: 'module' }, null, 2));
+
+        await checkErrorReferenceIsComplete();
+
+        const snippetPaths = [];
+        const sourceByLocation = new Map();
+
+        for (const doc of docs) {
+            const markdown = await readFile(join(repoRoot, doc), 'utf8');
+            const blocks = extractTypeScriptBlocks(markdown, doc);
+
+            for (const [index, block] of blocks.entries()) {
+                const snippetPath = join(tempDir, 'snippets', `${doc.replaceAll('/', '__')}.${index + 1}.ts`);
+                await mkdir(dirname(snippetPath), { recursive: true });
+                await writeFile(snippetPath, [
+                    `// Source: ${block.sourcePath}:${block.line}`,
+                    block.code,
+                    '',
+                ].join('\n'));
+                snippetPaths.push(relative(tempDir, snippetPath));
+            }
+
+            if (!doc.startsWith('docs/api/')) continue;
+
+            // Every documented name must be importable from the root entry, which
+            // re-exports the errors, operators and collections entries.
+            const entryNames = extractApiEntryNames(markdown, doc);
+            if (entryNames.length === 0) continue;
+
+            const { lines, locations } = buildNameChecks(entryNames);
+
+            const snippetPath = join(tempDir, 'snippets', `${doc.replaceAll('/', '__')}.names.ts`);
+            await mkdir(dirname(snippetPath), { recursive: true });
+            await writeFile(snippetPath, [...lines, ''].join('\n'));
+
+            const snippetRelativePath = relative(tempDir, snippetPath);
+            locations.forEach((source, index) => {
+                sourceByLocation.set(`${snippetRelativePath.replaceAll('\\', '/')}:${index + 1}`, source);
+            });
+            snippetPaths.push(snippetRelativePath);
+        }
+
+        await writeFile(join(tempDir, 'tsconfig.json'), JSON.stringify({
+            compilerOptions: {
+                strict: true,
+                target: 'ES2022',
+                module: 'NodeNext',
+                moduleResolution: 'NodeNext',
+                lib: ['ES2022', 'DOM'],
+                skipLibCheck: false,
+                noEmit: true,
+            },
+            include: snippetPaths,
+        }, null, 2));
+
+        try {
+            await run('node', [join(repoRoot, 'node_modules/typescript/bin/tsc'), '-p', 'tsconfig.json'], tempDir);
+        } catch (error) {
+            throw new Error(rewriteSnippetLocations(error.message, sourceByLocation));
+        }
+    } finally {
+        await rm(tempDir, { recursive: true, force: true });
     }
-} finally {
-    await rm(tempDir, { recursive: true, force: true });
+}
+
+if (process.argv[1] === fileURLToPath(import.meta.url)) {
+    await main();
 }
