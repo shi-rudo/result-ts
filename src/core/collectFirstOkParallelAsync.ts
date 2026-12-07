@@ -17,7 +17,8 @@ type ErrValueOfInput<I> = ResolvedResult<I> extends Result<any, infer E> ? E : n
  *
  * - Starts all inputs immediately (Promises or Thunks). A thunk that throws
  *   synchronously is a programmer error: the call rejects with that exception,
- *   as `collectFirstOkAsync` does.
+ *   as `collectFirstOkAsync` does. Like `Promise.all`, the call adopts a
+ *   thenable and reads a plain value as a fulfilled input.
  * - Returns the first `Ok` as soon as it is available.
  * - If no `Ok` is found, returns an `Err` with all error values (in input order).
  * - A fulfilled value that is not a `Result` is a programmer error: the call
@@ -54,15 +55,20 @@ export async function collectFirstOkParallelAsync<const Inputs extends readonly 
     // catch branch.
     for (const input of inputs) discardRejection(input);
 
-    const started: Promise<unknown>[] = [];
+    const attempts: unknown[] = [];
     try {
         for (const input of inputs) {
-            started.push(typeof input === 'function' ? Promise.resolve(input()) : input);
+            attempts.push(typeof input === 'function' ? input() : input);
         }
     } catch (bug) {
-        for (const promise of started) discardRejection(promise);
+        for (const attempt of attempts) discardRejection(attempt);
         throw bug;
     }
+
+    // Like Promise.all, the call adopts a thenable and wraps a plain value.
+    // Wrapping only after every thunk ran keeps a lazy thenable from starting
+    // when a thunk throws, and one wrapper per input calls its then once.
+    const started = attempts.map(attempt => Promise.resolve(attempt));
 
     const firstOk = new Promise<Result<OkValue, ErrValue[]>>((resolve, reject) => {
         for (const [index, promise] of started.entries()) {
