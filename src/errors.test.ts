@@ -1,10 +1,17 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, onTestFinished } from 'vitest';
 
 import {
+    ERR_EXPECT_OK,
     ERR_INVALID_RESULT_STATE,
     ExpectErrError,
     ExpectOkError,
     InvalidResultStateError,
+    MatchHandlerNotResultError,
+    MatchOnOkError,
+    MatchTagMissingHandlerError,
+    ResultError,
+    ResultTypeError,
+    TaskYieldNotResultError,
     UnwrapErrOnOkError,
     UnwrapOnErrError,
 } from './errors';
@@ -60,4 +67,32 @@ describe('errors', () => {
 
         expect(Object.hasOwn(error, 'cause')).toBe(false);
     });
+
+    it.each([
+        ['ResultError', ResultError, () => new ResultError('message', ERR_EXPECT_OK)],
+        ['ResultTypeError', ResultTypeError, () => new ResultTypeError('message', ERR_EXPECT_OK)],
+        ['InvalidResultStateError', InvalidResultStateError, () => new InvalidResultStateError('map')],
+        ['TaskYieldNotResultError', TaskYieldNotResultError, () => new TaskYieldNotResultError(1)],
+        ['MatchOnOkError', MatchOnOkError, () => new MatchOnOkError('matchError')],
+        ['MatchHandlerNotResultError', MatchHandlerNotResultError, () => new MatchHandlerNotResultError('when', 1)],
+        ['MatchTagMissingHandlerError', MatchTagMissingHandlerError, () => new MatchTagMissingHandlerError('tag')],
+        ['UnwrapOnErrError', UnwrapOnErrError, () => new UnwrapOnErrError('error')],
+        ['UnwrapErrOnOkError', UnwrapErrOnOkError, () => new UnwrapErrOnOkError(1)],
+        ['ExpectOkError', ExpectOkError, () => new ExpectOkError('must be ok', 'error')],
+        ['ExpectErrError', ExpectErrError, () => new ExpectErrError('must be err', 1)],
+    ] as const)('%s keeps its name after a minifier renames the class', (name, errorClass, create) => {
+        renameLikeAMinifier(errorClass);
+
+        const error = create();
+
+        expect(error.name).toBe(name);
+    });
 });
+
+function renameLikeAMinifier(errorClass: Function): void {
+    const original = Object.getOwnPropertyDescriptor(errorClass, 'name')!;
+    Object.defineProperty(errorClass, 'name', { ...original, value: 't' });
+    onTestFinished(() => {
+        Object.defineProperty(errorClass, 'name', original);
+    });
+}
