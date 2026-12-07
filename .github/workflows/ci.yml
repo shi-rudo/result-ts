@@ -53,3 +53,57 @@ jobs:
 
       - name: Verify generated files are committed
         run: pnpm check:clean
+
+  runtimes:
+    name: Runtime (${{ matrix.runtime }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        runtime:
+          - bun
+          - deno
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Enable Corepack
+        run: corepack enable
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v6
+        with:
+          node-version: 24
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Build
+        run: pnpm exec tsdown
+
+      - name: Setup Bun
+        if: matrix.runtime == 'bun'
+        uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.4.0
+
+      - name: Run the tests and the built package on Bun
+        if: matrix.runtime == 'bun'
+        run: |
+          bunx --bun vitest run src
+          bun scripts/runtime-check/run.mjs
+
+      - name: Setup Deno
+        if: matrix.runtime == 'deno'
+        uses: denoland/setup-deno@v2
+        with:
+          deno-version: 2.9.8
+
+      - name: Run the tests and the built package on Deno
+        if: matrix.runtime == 'deno'
+        run: |
+          deno run --allow-all node_modules/vitest/vitest.mjs run src
+          deno run --allow-read scripts/runtime-check/run.mjs
