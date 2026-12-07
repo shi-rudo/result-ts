@@ -27,8 +27,8 @@ export function sequenceRecord<
     const R extends { readonly [K in keyof R]: Result<any, any> } & { readonly length?: Result<any, any> }
 >(
     record: R
-): Result<{ [K in keyof R]: OkValueOf<R[K]> }, ErrValueOf<R[keyof R]>> {
-    type Out = { [K in keyof R]: OkValueOf<R[K]> };
+): Result<{ -readonly [K in keyof R]: OkValueOf<R[K]> }, ErrValueOf<R[keyof R]>> {
+    type Out = { -readonly [K in keyof R]: OkValueOf<R[K]> };
     type E = ErrValueOf<R[keyof R]>;
 
     // An array reaches this point through JavaScript, `any`, a cast, or a type

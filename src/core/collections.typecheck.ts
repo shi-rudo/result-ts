@@ -103,20 +103,26 @@ type CollectFirstOkParallelAsyncWithMapperUnionsErrValuesAndMappedRejections = E
 const sequencedRecord = sequenceRecord({ a: ok<number, 'a-error'>(1), b: ok<string, 'b-error'>('x') });
 
 type SequenceRecordMapsValuesAndUnionsErrors = Expect<
-    Equal<typeof sequencedRecord, Result<{ readonly a: number; readonly b: string }, 'a-error' | 'b-error'>>
+    Equal<typeof sequencedRecord, Result<{ a: number; b: string }, 'a-error' | 'b-error'>>
 >;
+
+const sequencedRecordValues = sequenceRecord({ a: ok<number, 'a-error'>(1) }).unwrap();
+sequencedRecordValues.a = 2;
+
+const sequencedListValues = sequence([ok<number, 'a-error'>(1)] as const).unwrap();
+sequencedListValues[0] = 2;
 
 const recordSymbol = Symbol('id');
 const sequencedSymbolRecord = sequenceRecord({ [recordSymbol]: ok<number, 'id-error'>(1) });
 
 type SequenceRecordKeepsSymbolKeys = Expect<
-    Equal<typeof sequencedSymbolRecord, Result<{ readonly [recordSymbol]: number }, 'id-error'>>
+    Equal<typeof sequencedSymbolRecord, Result<{ [recordSymbol]: number }, 'id-error'>>
 >;
 
 const sequencedLengthRecord = sequenceRecord({ length: ok<number, 'length-error'>(3) });
 
 type SequenceRecordAcceptsAResultUnderTheKeyLength = Expect<
-    Equal<typeof sequencedLengthRecord, Result<{ readonly length: number }, 'length-error'>>
+    Equal<typeof sequencedLengthRecord, Result<{ length: number }, 'length-error'>>
 >;
 
 declare const includeOptional: boolean;
@@ -126,7 +132,7 @@ const sequencedOptionalRecord = sequenceRecord({
 });
 
 type SequenceRecordKeepsAnOptionalKeyOptional = Expect<
-    Equal<typeof sequencedOptionalRecord, Result<{ readonly a: number; readonly b?: number | undefined }, 'a-error' | 'b-error'>>
+    Equal<typeof sequencedOptionalRecord, Result<{ a: number; b?: number | undefined }, 'a-error' | 'b-error'>>
 >;
 
 function sequenceGenericRecord<R extends Record<string, Result<number, string>>>(record: R) {
