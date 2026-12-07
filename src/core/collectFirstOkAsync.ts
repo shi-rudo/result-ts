@@ -4,6 +4,7 @@ import type { Awaitable } from './pipeable';
 import { isResult } from './isResult';
 import { InvalidResultStateError } from '../errors';
 import { describeValue } from '../describeValue';
+import { isNativePromise } from '../isNativePromise';
 
 type CollectFirstOkAsyncInput =
     | Promise<Result<any, any>>
@@ -79,10 +80,3 @@ export async function collectFirstOkAsync<const Inputs extends readonly CollectF
 
     return err<ErrValue[], OkValue>(errors);
 }
-
-// Only a native promise reports an unhandled rejection. `instanceof Promise`
-// misses one from another realm, so the check reads the brand that every
-// native promise carries. A thenable gets no handler, because calling its
-// `then` would start a lazy one.
-const isNativePromise = (value: unknown): value is Promise<unknown> =>
-    Object.prototype.toString.call(value) === '[object Promise]';

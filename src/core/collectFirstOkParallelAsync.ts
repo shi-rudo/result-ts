@@ -4,6 +4,7 @@ import { err, ok } from './result';
 import { isResult } from './isResult';
 import { InvalidResultStateError } from '../errors';
 import { describeValue } from '../describeValue';
+import { isNativePromise } from '../isNativePromise';
 
 type CollectFirstOkAsyncInput = Promise<Result<any, any>> | (() => Awaitable<Result<any, any>>);
 
@@ -47,15 +48,23 @@ export async function collectFirstOkParallelAsync<const Inputs extends readonly 
         return err<ErrValue[], OkValue>([]);
     }
 
-    // Discarding the outcomes of the attempts that already started keeps an
-    // abandoned rejection from surfacing as an unhandled rejection.
+    // A thunk that throws abandons every input. The handlers keep an abandoned
+    // rejection from surfacing as an unhandled rejection: the promise inputs
+    // get theirs before any thunk runs, the started thunks get theirs in the
+    // catch branch.
+    for (const input of inputs) {
+        if (isNativePromise(input)) input.catch(() => {});
+    }
+
     const started: Promise<unknown>[] = [];
     try {
         for (const input of inputs) {
             started.push(typeof input === 'function' ? Promise.resolve(input()) : input);
         }
     } catch (bug) {
-        for (const promise of started) promise.catch(() => {});
+        for (const promise of started) {
+            if (isNativePromise(promise)) promise.catch(() => {});
+        }
         throw bug;
     }
 

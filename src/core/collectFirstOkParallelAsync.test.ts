@@ -205,4 +205,29 @@ describe('collectFirstOkParallelAsync', () => {
         process.removeListener('unhandledRejection', unhandled);
         expect(unhandled).not.toHaveBeenCalled();
     });
+
+    it('handles the late rejection of a promise input behind a thunk that throws', async () => {
+        const bug = new Error('bug');
+        const late = deferred<Result<number, string>>();
+        const unhandled = vi.fn();
+        process.once('unhandledRejection', unhandled);
+
+        await expect(
+            collectFirstOkParallelAsync([() => { throw bug; }, late.promise] as const),
+        ).rejects.toBe(bug);
+        late.reject('late rejection');
+
+        await new Promise(resolve => setTimeout(resolve, 0));
+        process.removeListener('unhandledRejection', unhandled);
+        expect(unhandled).not.toHaveBeenCalled();
+    });
+
+    it('rethrows a synchronous thunk error after a thenable input without a catch method', async () => {
+        const bug = new Error('bug');
+        const thenable = { then: () => {} } as unknown as Promise<Result<number, string>>;
+
+        await expect(
+            collectFirstOkParallelAsync([thenable, () => { throw bug; }] as const),
+        ).rejects.toBe(bug);
+    });
 });
