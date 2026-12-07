@@ -5,8 +5,13 @@ This project uses **bd** (beads) for issue tracking. Run `bd prime` for full wor
 > **Storage:** Issues live in a local, embedded Dolt database
 > (`.beads/embeddeddolt/`). This project uses no remote sync: there is no
 > Dolt remote, so `bd dolt push` and `bd dolt pull` do not apply.
-> `.beads/issues.jsonl` is a passive export. Do not treat it as the source
-> of truth, and do not `bd import` during normal operation.
+> `.beads/issues.jsonl` is the tracked snapshot of the issues, and the only
+> copy outside this machine. It is not the source of truth, so do not
+> `bd import` it during normal operation.
+>
+> bd does not write the snapshot on its own, and `bd export` writes to
+> stdout. Before a commit that carries issue changes, and at the end of a
+> session, refresh it with `bd export > .beads/issues.jsonl` and commit it.
 
 ## Quick Reference
 
@@ -15,6 +20,7 @@ bd ready              # Find available work
 bd show <id>          # View issue details
 bd update <id> --claim  # Claim work atomically
 bd close <id>         # Complete work
+bd export > .beads/issues.jsonl  # Refresh the tracked snapshot
 ```
 
 ## Non-Interactive Shell Commands
