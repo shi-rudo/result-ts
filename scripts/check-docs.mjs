@@ -100,24 +100,27 @@ export function buildNameChecks(entryNames) {
     const namesWithMember = new Set(entryNames.filter(entry => entry.member).map(entry => entry.name));
     const lines = [];
     const locations = [];
-    const imported = new Set();
+    const declared = new Set();
+
+    // A name that two entries document gets one line, mapped to the first
+    // entry. A second line would declare the same type alias twice.
+    const declareOnce = (line, entry) => {
+        if (declared.has(line)) return;
+        declared.add(line);
+        lines.push(line);
+        locations.push(`${entry.sourcePath}:${entry.line}`);
+    };
 
     for (const entry of entryNames) {
-        if (!imported.has(entry.name)) {
-            imported.add(entry.name);
-            const kind = namesWithMember.has(entry.name) ? 'import' : 'import type';
-            lines.push(`${kind} { ${entry.name} } from '@shirudo/result';`);
-            locations.push(`${entry.sourcePath}:${entry.line}`);
-        }
+        const kind = namesWithMember.has(entry.name) ? 'import' : 'import type';
+        declareOnce(`${kind} { ${entry.name} } from '@shirudo/result';`, entry);
 
         if (entry.member) {
-            lines.push(`type Check_${entry.name}_${entry.member} = typeof ${entry.name}.${entry.member};`);
-            locations.push(`${entry.sourcePath}:${entry.line}`);
+            declareOnce(`type Check_${entry.name}_${entry.member} = typeof ${entry.name}.${entry.member};`, entry);
         }
 
         if (entry.method) {
-            lines.push(`type Check_method_${entry.method} = Result<unknown, unknown>['${entry.method}'];`);
-            locations.push(`${entry.sourcePath}:${entry.line}`);
+            declareOnce(`type Check_method_${entry.method} = Result<unknown, unknown>['${entry.method}'];`, entry);
         }
     }
 
