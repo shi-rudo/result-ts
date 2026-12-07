@@ -33,8 +33,18 @@ const formatResultErrorMessage = (code: ResultErrorCode, message: string, contex
 // An Ok value is no error, so the errors thrown on an Ok carry no cause.
 const causeOf = (payload: unknown): { cause?: unknown } | undefined => (payload === undefined ? undefined : { cause: payload });
 
+// A library class names itself on its prototype, because a minifier renames
+// the class and `new.target.name` would then read a short name such as `t`.
+// A subclass outside the library has no name of its own there and keeps the
+// name of its class.
+const nameOf = (errorClass: Function): string =>
+    Object.hasOwn(errorClass.prototype, 'name') ? errorClass.prototype.name : errorClass.name;
+
 export class ResultError extends Error {
-    override name = 'ResultError';
+    static {
+        this.prototype.name = 'ResultError';
+    }
+
     readonly code: ResultErrorCode;
     readonly context?: string;
 
@@ -42,12 +52,16 @@ export class ResultError extends Error {
         super(formatResultErrorMessage(code, message, context), options);
         this.code = code;
         this.context = context;
+        this.name = nameOf(new.target);
         Object.setPrototypeOf(this, new.target.prototype);
     }
 }
 
 export class ResultTypeError extends TypeError {
-    override name = 'ResultTypeError';
+    static {
+        this.prototype.name = 'ResultTypeError';
+    }
+
     readonly code: ResultErrorCode;
     readonly context?: string;
 
@@ -55,6 +69,7 @@ export class ResultTypeError extends TypeError {
         super(formatResultErrorMessage(code, message, context), options);
         this.code = code;
         this.context = context;
+        this.name = nameOf(new.target);
         Object.setPrototypeOf(this, new.target.prototype);
     }
 }
@@ -62,7 +77,9 @@ export class ResultTypeError extends TypeError {
 const INVALID_RESULT_STATE_MESSAGE = 'Result is neither Ok nor Err';
 
 export class InvalidResultStateError extends ResultError {
-    override name = 'InvalidResultStateError';
+    static {
+        this.prototype.name = 'InvalidResultStateError';
+    }
 
     constructor(context?: string, message: string = INVALID_RESULT_STATE_MESSAGE, options?: { cause?: unknown }) {
         super(message, ERR_INVALID_RESULT_STATE, context, options);
@@ -70,7 +87,10 @@ export class InvalidResultStateError extends ResultError {
 }
 
 export class TaskYieldNotResultError extends ResultTypeError {
-    override name = 'TaskYieldNotResultError';
+    static {
+        this.prototype.name = 'TaskYieldNotResultError';
+    }
+
     readonly yieldedValue: unknown;
 
     constructor(yieldedValue: unknown) {
@@ -80,7 +100,9 @@ export class TaskYieldNotResultError extends ResultTypeError {
 }
 
 export class MatchOnOkError extends ResultTypeError {
-    override name = 'MatchOnOkError';
+    static {
+        this.prototype.name = 'MatchOnOkError';
+    }
 
     constructor(methodName: string) {
         super(`${methodName}() can only be called on Err results. Use \`if (result.isErr()) { ... }\` first.`, ERR_MATCH_ON_OK);
@@ -88,7 +110,10 @@ export class MatchOnOkError extends ResultTypeError {
 }
 
 export class MatchHandlerNotResultError extends ResultTypeError {
-    override name = 'MatchHandlerNotResultError';
+    static {
+        this.prototype.name = 'MatchHandlerNotResultError';
+    }
+
     readonly handlerName: string;
     readonly returnedValue: unknown;
 
@@ -100,7 +125,10 @@ export class MatchHandlerNotResultError extends ResultTypeError {
 }
 
 export class MatchTagMissingHandlerError extends ResultTypeError {
-    override name = 'MatchTagMissingHandlerError';
+    static {
+        this.prototype.name = 'MatchTagMissingHandlerError';
+    }
+
     readonly tagValue: unknown;
 
     constructor(tagValue: unknown) {
@@ -110,7 +138,10 @@ export class MatchTagMissingHandlerError extends ResultTypeError {
 }
 
 export class UnwrapOnErrError extends ResultTypeError {
-    override name = 'UnwrapOnErrError';
+    static {
+        this.prototype.name = 'UnwrapOnErrError';
+    }
+
     readonly errorValue: unknown;
 
     constructor(errorValue: unknown) {
@@ -120,7 +151,10 @@ export class UnwrapOnErrError extends ResultTypeError {
 }
 
 export class UnwrapErrOnOkError extends ResultTypeError {
-    override name = 'UnwrapErrOnOkError';
+    static {
+        this.prototype.name = 'UnwrapErrOnOkError';
+    }
+
     readonly okValue: unknown;
 
     constructor(okValue: unknown) {
@@ -130,7 +164,10 @@ export class UnwrapErrOnOkError extends ResultTypeError {
 }
 
 export class ExpectOkError extends ResultError {
-    override name = 'ExpectOkError';
+    static {
+        this.prototype.name = 'ExpectOkError';
+    }
+
     readonly expectedMessage: string;
     readonly errorValue: unknown;
 
@@ -142,7 +179,10 @@ export class ExpectOkError extends ResultError {
 }
 
 export class ExpectErrError extends ResultError {
-    override name = 'ExpectErrError';
+    static {
+        this.prototype.name = 'ExpectErrError';
+    }
+
     readonly expectedMessage: string;
     readonly okValue: unknown;
 

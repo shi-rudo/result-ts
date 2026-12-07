@@ -263,4 +263,26 @@ describe('collectFirstOkAsync', () => {
 
         expect(later).not.toHaveBeenCalled();
     });
+
+    it('reads a thenable that claims the Promise tag as a thenable', async () => {
+        const thenable = { [Symbol.toStringTag]: 'Promise', then: (resolve: (value: unknown) => void) => resolve(ok(1)) };
+
+        const result = await collectFirstOkAsync([thenable] as never);
+
+        expect(result).toEqual(ok(1));
+    });
+
+    it('reads a thenable whose Symbol.toStringTag getter throws as a thenable', async () => {
+        const then = (resolve: (value: unknown) => void) => resolve(ok(1));
+        const thenable = new Proxy({}, {
+            get: (_target, key) => {
+                if (key === Symbol.toStringTag) throw new Error('hostile tag');
+                return key === 'then' ? then : undefined;
+            },
+        });
+
+        const result = await collectFirstOkAsync([thenable] as never);
+
+        expect(result).toEqual(ok(1));
+    });
 });

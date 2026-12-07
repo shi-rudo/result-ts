@@ -80,4 +80,52 @@ describe('method entries', () => {
 
         expect(lines).toContain("type Check_Result_method_fold = Result<unknown, unknown>['fold'];");
     });
+
+    it('keeps the owner for a method under a subsection of the type heading', () => {
+        const entryNames = extractApiEntryNames([
+            '## `ErrorMatchBuilder<E, R>`',
+            '',
+            '### Matching',
+            '',
+            '- `.when(ErrorClass, handler)`: handles one error class.',
+        ].join('\n'), 'docs/api/result.md');
+
+        const { lines } = buildNameChecks(entryNames);
+
+        expect(lines).toContain("type Check_ErrorMatchBuilder_method_when = ErrorMatchBuilder<any, any>['when'];");
+    });
+
+    it('fills each top-level type parameter of a nested generic owner with any', () => {
+        const entryNames = extractApiEntryNames([
+            '## `AsyncMatchBuilder<Promise<T>, E>`',
+            '',
+            '- `.run()`: runs the matcher.',
+        ].join('\n'), 'docs/api/result.md');
+
+        const { lines } = buildNameChecks(entryNames);
+
+        expect(lines).toContain("type Check_AsyncMatchBuilder_method_run = AsyncMatchBuilder<any, any>['run'];");
+    });
+
+    it('rejects a method under a code span heading that names no type it can read', () => {
+        const markdown = [
+            '## `ErrorMatchBuilder` methods',
+            '',
+            '- `.when(ErrorClass, handler)`: handles one error class.',
+        ].join('\n');
+
+        expect(() => extractApiEntryNames(markdown, 'docs/api/result.md')).toThrow('docs/api/result.md:3');
+    });
+
+    it('accepts a code span heading that names no type when no method entry follows it', () => {
+        const markdown = [
+            '## `pipe()`',
+            '',
+            '- `pipe(value, ...operators)`: runs the operators.',
+        ].join('\n');
+
+        const entryNames = extractApiEntryNames(markdown, 'docs/api/operators.md');
+
+        expect(entryNames.map(entry => entry.name)).toEqual(['pipe']);
+    });
 });

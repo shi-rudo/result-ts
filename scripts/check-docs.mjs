@@ -5,6 +5,8 @@ import { dirname, join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
 
+import { isEntryPoint } from './entry-point.mjs';
+
 const exec = promisify(execFile);
 const repoRoot = fileURLToPath(new URL('..', import.meta.url));
 
@@ -59,22 +61,44 @@ function extractEntryHead(text) {
     return head === null ? null : head[0];
 }
 
-const RESULT_OWNER = { name: 'Result', type: 'Result<unknown, unknown>' };
+const RESULT_OWNER = { name: 'Result', type: 'Result<unknown, unknown>', level: 0 };
+
+// Counts the type parameters of a heading such as `Foo<Promise<T>, E>`. Only
+// a comma at the top level separates two parameters.
+function countTypeParameters(parameters) {
+    let depth = 0;
+    let count = 1;
+    for (const character of parameters) {
+        if ('<([{'.includes(character)) depth += 1;
+        else if ('>)]}'.includes(character)) depth -= 1;
+        else if (character === ',' && depth === 0) count += 1;
+    }
+    return count;
+}
 
 // A heading that is one code span with a type name, such as
-// `` ## `ErrorMatchBuilder<E, R>` ``, owns the method entries below it. Every
-// other heading gives them back to Result. The check fills each type
-// parameter with `any`, because only the existence of the method counts.
-function extractMethodOwner(text) {
-    const heading = /^#{1,6}\s+(.*)$/.exec(text);
-    if (!heading) return null;
+// `` ## `ErrorMatchBuilder<E, R>` ``, owns the method entries below it, its
+// subsections included. The next heading of the same or a higher level gives
+// them back to Result. The check fills each type parameter with `any`,
+// because only the existence of the method counts, so a generic type must
+// name its parameters in the heading. A heading that starts with a code span
+// but names no type that this parser can read owns the methods as well; a
+// method below it fails the check instead of falling back to Result.
+function extractMethodOwner(text, owner) {
+    const heading = /^(#{1,6})\s+(.*)$/.exec(text);
+    if (!heading) return owner;
 
-    const owner = /^`([A-Za-z_$][\w$]*)(?:<([^<>`]+)>)?`\s*$/.exec(heading[1].trim());
-    if (!owner) return RESULT_OWNER;
+    const level = heading[1].length;
+    const title = heading[2].trim();
+    const type = /^`([A-Za-z_$][\w$]*)(?:<(.+)>)?`$/.exec(title);
+    if (type) {
+        const [, name, parameters] = type;
+        if (parameters === undefined) return { name, type: name, level };
+        return { name, type: `${name}<${Array(countTypeParameters(parameters)).fill('any').join(', ')}>`, level };
+    }
+    if (title.startsWith('`')) return { unreadable: title, level };
 
-    const [, name, parameters] = owner;
-    if (parameters === undefined) return { name, type: name };
-    return { name, type: `${name}<${parameters.split(',').map(() => 'any').join(', ')}>` };
+    return level <= owner.level ? RESULT_OWNER : owner;
 }
 
 // A span that starts with a dot documents a method of an instance, not a
@@ -87,7 +111,7 @@ export function extractApiEntryNames(markdown, sourcePath) {
     const withoutFences = markdown.replaceAll(/^```[\s\S]*?^```/gm, match => match.replaceAll(/[^\n]/g, ''));
 
     withoutFences.split('\n').forEach((text, index) => {
-        owner = extractMethodOwner(text) ?? owner;
+        owner = extractMethodOwner(text, owner);
 
         const head = extractEntryHead(text);
         if (head === null) return;
@@ -97,6 +121,9 @@ export function extractApiEntryNames(markdown, sourcePath) {
 
             const method = /^\.([A-Za-z_$][\w$]*)(?:\s*[(<].*)?$/.exec(span);
             if (method) {
+                if (owner.unreadable) {
+                    throw new Error(`${sourcePath}:${index + 1}: the method .${method[1]}() stands below the heading ${owner.unreadable}, which names no type that docs:check can read.`);
+                }
                 names.push({ sourcePath, line: index + 1, name: owner.name, ownerType: owner.type, method: method[1] });
                 continue;
             }
@@ -188,13 +215,13 @@ async function run(command, args, cwd) {
 }
 
 async function main() {
-    const tempDir = await mkdtemp(join(tmpdir(), 'result-docs-examples-'));
     const docs = [
         'README.md',
         ...(await listMarkdownFiles(join(repoRoot, 'docs'))).map(path => relative(repoRoot, path)),
         ...(await listMarkdownFiles(join(repoRoot, 'skills'))).map(path => relative(repoRoot, path)),
     ];
 
+    const tempDir = await mkdtemp(join(tmpdir(), 'result-docs-examples-'));
     try {
         const scopedDir = join(tempDir, 'node_modules', '@shirudo');
         await mkdir(scopedDir, { recursive: true });
@@ -264,6 +291,6 @@ async function main() {
     }
 }
 
-if (process.argv[1] === fileURLToPath(import.meta.url)) {
+if (isEntryPoint(import.meta.url)) {
     await main();
 }

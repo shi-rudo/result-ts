@@ -2,7 +2,7 @@
 // line does not move `latest` back to that line.
 // Usage: node scripts/choose-dist-tag.mjs <version> <current latest or "">
 
-import { fileURLToPath } from 'node:url';
+import { isEntryPoint } from './entry-point.mjs';
 
 const PLAIN_VERSION = /^(\d+)\.(\d+)\.(\d+)$/;
 
@@ -30,7 +30,7 @@ export function chooseDistTag(version, latest) {
     return order > 0 ? 'latest' : `latest-${next[0]}`;
 }
 
-if (process.argv[1] === fileURLToPath(import.meta.url)) {
+if (isEntryPoint(import.meta.url)) {
     const [version, latest = ''] = process.argv.slice(2);
     console.log(chooseDistTag(version, latest));
 }

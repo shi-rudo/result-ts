@@ -87,6 +87,16 @@ describe('errors', () => {
 
         expect(error.name).toBe(name);
     });
+
+    it.each([
+        ['ResultError', () => new (class DbError extends ResultError {})('message', ERR_EXPECT_OK), 'DbError'],
+        ['ResultTypeError', () => new (class ConfigError extends ResultTypeError {})('message', ERR_EXPECT_OK), 'ConfigError'],
+        ['UnwrapOnErrError', () => new (class LoggedUnwrapError extends UnwrapOnErrError {})('error'), 'LoggedUnwrapError'],
+    ] as const)('a subclass of %s outside the library reports its own name', (_parent, create, name) => {
+        const error = create();
+
+        expect(error.name).toBe(name);
+    });
 });
 
 function renameLikeAMinifier(errorClass: Function): void {
