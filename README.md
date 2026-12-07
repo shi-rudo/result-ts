@@ -8,7 +8,7 @@ function loadUser(id: string): Result<User, UserError>
 
 The failure is part of the signature: callers see exactly what can go wrong, the compiler insists both cases are handled, and `value`/`error` are only accessible after narrowing. What used to be a forgotten `catch` is now a type error.
 
-The rest of the package is tooling around that one type: pipe operators, async variants, generator-based do-notation, exhaustive error matching, and collection helpers. The library has zero dependencies, ships as ESM and CJS, and runs on Node 20+ and edge runtimes.
+The rest of the package is tooling around that one type: pipe operators, async variants, generator-based do-notation, exhaustive error matching, and collection helpers. The library has zero dependencies, ships as ESM and CJS, and runs on Node.js 22+, Bun, Deno and Cloudflare Workers.
 
 [![CI](https://github.com/shi-rudo/result-ts/actions/workflows/ci.yml/badge.svg)](https://github.com/shi-rudo/result-ts/actions/workflows/ci.yml)
 [![npm version](https://img.shields.io/npm/v/@shirudo/result.svg)](https://www.npmjs.com/package/@shirudo/result)
@@ -78,7 +78,7 @@ There are several Result implementations for TypeScript. This one is built aroun
 - **Exhaustive matching, checked at compile time.** `matchError().when(NotFoundError, ...).run()` only compiles once every error case is handled, and `matchTag` does the same for discriminated unions. Add a new error variant, and every unhandled match site turns red. For class-based matching the check is structural: give each error class a distinguishing member, for example a literal `readonly code`, because TypeScript cannot tell two classes of the same shape apart.
 - **Four interchangeable styles, one type.** Explicit `isOk()`/`isErr()` checks, `pipe`/`pipeAsync` operator chains, generator-based do-notation (`task`), and builder-based error matching all work on the same immutable, frozen `Result`. Use whichever style fits each call site.
 - **Safe at runtime boundaries.** `isResult()` validates an internal brand plus payload shape instead of accepting lookalike objects, and `toSerialized()` emits the discriminated `{ _tag, value | error }` shape, which `JSON.stringify` encodes exactly as it encodes the Result itself. `Ok(undefined)` survives the wire on its `_tag` alone, because `JSON.stringify` drops the `undefined` `value` key, and `fromSerialized()` rebuilds a validated payload.
-- **Zero dependencies, runs anywhere.** The package ships ESM and CJS builds with tree-shakeable subpath exports, and it runs on Node 22+ and in edge runtimes.
+- **Zero dependencies, checked on four runtimes.** The package ships ESM and CJS builds with tree-shakeable subpath exports. CI runs the test suite on Node.js 22 and 24, Bun and Deno, and runs the built package in Cloudflare's workerd as well.
 - **Verified, not promised.** Every TypeScript snippet in this README and the docs is compile-checked in CI, the API is covered by 400+ runtime tests plus compile-time type tests, and the package exports are verified for ESM, CJS, and TypeScript consumers.
 
 ## When Not to Use It

@@ -96,7 +96,9 @@
     "test": "vitest",
     "test:coverage": "vitest run --coverage --coverage.reporter=text --coverage.reporter=json --coverage.reporter=lcov",
     "test:edge": "node scripts/check-edge-runtime.mjs",
-    "check": "pnpm typecheck && node scripts/generate-pipeable.mjs --check && pnpm test:types && pnpm test run && pnpm build && pnpm docs:check && pnpm docs:build && pnpm test:edge && pnpm test:exports",
+    "test:runtime": "node scripts/runtime-check/run.mjs",
+    "test:workerd": "node scripts/runtime-check/run-workerd.mjs",
+    "check": "pnpm typecheck && node scripts/generate-pipeable.mjs --check && pnpm test:types && pnpm test run && pnpm build && pnpm docs:check && pnpm docs:build && pnpm test:edge && pnpm test:runtime && pnpm test:workerd && pnpm test:exports",
     "check:clean": "git diff --exit-code && git diff --cached --exit-code",
     "docs:dev": "vitepress dev docs",
     "docs:check": "node scripts/check-docs.mjs",
@@ -116,6 +118,7 @@
     "tsx": "^4.22.4",
     "typescript": "^7.0.2",
     "vitepress": "^1.6.4",
-    "vitest": "^4.1.9"
+    "vitest": "^4.1.9",
+    "workerd": "1.20260730.1"
   }
 }

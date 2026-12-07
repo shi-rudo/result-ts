@@ -230,12 +230,11 @@ describe('Result.tryCatch', () => {
     it('works in pipes with other operators', () => {
         const result = ok('{"name": "test"}').pipe(
             tryCatch(() => JSON.parse('invalid json')),
-            mapErr((error: unknown) => `Parse error: ${(error as Error).message}`),
+            mapErr((error: unknown) => `Parse error: ${(error as Error).name}`),
             fold({ ok: () => 'success', err: (e) => e })
         );
 
-        // Node/V8 error message differs between versions.
-        expect(result).toMatch(/^Parse error: Unexpected token/);
+        expect(result).toBe('Parse error: SyntaxError');
     });
 });
 
@@ -303,12 +302,11 @@ describe('Result.tryCatchAsync', () => {
     it('works in async pipes with other operators', async () => {
         const result = await ok('invalid json').pipeAsync(
             tryCatchAsync(async () => JSON.parse('invalid json')),
-            mapErr((error: unknown) => `Async parse error: ${(error as Error).message}`),
+            mapErr((error: unknown) => `Async parse error: ${(error as Error).name}`),
             fold({ ok: () => 'success', err: (e) => e })
         );
 
-        // Node/V8 error message differs between versions.
-        expect(result).toMatch(/^Async parse error: Unexpected token/);
+        expect(result).toBe('Async parse error: SyntaxError');
     });
 
     it('works with Promises that throw exceptions', async () => {
