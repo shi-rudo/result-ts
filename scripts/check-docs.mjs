@@ -215,13 +215,13 @@ async function run(command, args, cwd) {
 }
 
 async function main() {
-    const tempDir = await mkdtemp(join(tmpdir(), 'result-docs-examples-'));
     const docs = [
         'README.md',
         ...(await listMarkdownFiles(join(repoRoot, 'docs'))).map(path => relative(repoRoot, path)),
         ...(await listMarkdownFiles(join(repoRoot, 'skills'))).map(path => relative(repoRoot, path)),
     ];
 
+    const tempDir = await mkdtemp(join(tmpdir(), 'result-docs-examples-'));
     try {
         const scopedDir = join(tempDir, 'node_modules', '@shirudo');
         await mkdir(scopedDir, { recursive: true });
