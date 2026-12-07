@@ -59,15 +59,36 @@ function extractEntryHead(text) {
     return head === null ? null : head[0];
 }
 
-// A span that starts with a dot documents a method of a Result instance, not a
-// module export. The method claims the import of the Result type instead.
+const RESULT_OWNER = { name: 'Result', type: 'Result<unknown, unknown>' };
+
+// A heading that is one code span with a type name, such as
+// `` ## `ErrorMatchBuilder<E, R>` ``, owns the method entries below it. Every
+// other heading gives them back to Result. The check fills each type
+// parameter with `any`, because only the existence of the method counts.
+function extractMethodOwner(text) {
+    const heading = /^#{1,6}\s+(.*)$/.exec(text);
+    if (!heading) return null;
+
+    const owner = /^`([A-Za-z_$][\w$]*)(?:<([^<>`]+)>)?`\s*$/.exec(heading[1].trim());
+    if (!owner) return RESULT_OWNER;
+
+    const [, name, parameters] = owner;
+    if (parameters === undefined) return { name, type: name };
+    return { name, type: `${name}<${parameters.split(',').map(() => 'any').join(', ')}>` };
+}
+
+// A span that starts with a dot documents a method of an instance, not a
+// module export. The method claims the import of its owner type instead.
 export function extractApiEntryNames(markdown, sourcePath) {
     const names = [];
+    let owner = RESULT_OWNER;
 
     // A fenced block is compiled as an example, so its lines are not entries.
     const withoutFences = markdown.replaceAll(/^```[\s\S]*?^```/gm, match => match.replaceAll(/[^\n]/g, ''));
 
     withoutFences.split('\n').forEach((text, index) => {
+        owner = extractMethodOwner(text) ?? owner;
+
         const head = extractEntryHead(text);
         if (head === null) return;
 
@@ -76,7 +97,7 @@ export function extractApiEntryNames(markdown, sourcePath) {
 
             const method = /^\.([A-Za-z_$][\w$]*)(?:\s*[(<].*)?$/.exec(span);
             if (method) {
-                names.push({ sourcePath, line: index + 1, name: 'Result', method: method[1] });
+                names.push({ sourcePath, line: index + 1, name: owner.name, ownerType: owner.type, method: method[1] });
                 continue;
             }
 
@@ -95,7 +116,7 @@ export function extractApiEntryNames(markdown, sourcePath) {
 // needs the value import, so that `typeof` can prove the member exists. Every
 // other name is checked as a type import, which also covers the type-only
 // exports. A documented method such as `.unwrap()` must exist as a property of
-// the Result type.
+// its owner type.
 export function buildNameChecks(entryNames) {
     const namesWithMember = new Set(entryNames.filter(entry => entry.member).map(entry => entry.name));
     const lines = [];
@@ -120,7 +141,7 @@ export function buildNameChecks(entryNames) {
         }
 
         if (entry.method) {
-            declareOnce(`type Check_${entry.name}_method_${entry.method} = Result<unknown, unknown>['${entry.method}'];`, entry);
+            declareOnce(`type Check_${entry.name}_method_${entry.method} = ${entry.ownerType}['${entry.method}'];`, entry);
         }
     }
 

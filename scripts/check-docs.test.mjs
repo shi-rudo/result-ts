@@ -36,3 +36,48 @@ describe('buildNameChecks', () => {
         expect(locations[lines.findIndex(line => line.startsWith('type Check_Result_method_fold '))]).toBe('docs/api/result.md:1');
     });
 });
+
+describe('method entries', () => {
+    it('checks a method under a heading that names a generic type as a method of that type', () => {
+        const entryNames = extractApiEntryNames([
+            '## `ErrorMatchBuilder<E, R>`',
+            '',
+            '- `.when(ErrorClass, handler)`: handles one error class.',
+        ].join('\n'), 'docs/api/result.md');
+
+        const { lines } = buildNameChecks(entryNames);
+
+        expect(lines).toEqual([
+            "import type { ErrorMatchBuilder } from '@shirudo/result';",
+            "type Check_ErrorMatchBuilder_method_when = ErrorMatchBuilder<any, any>['when'];",
+        ]);
+    });
+
+    it('checks a method under a heading that names a non-generic type as a method of that type', () => {
+        const entryNames = extractApiEntryNames([
+            '## `Clock`',
+            '',
+            '- `.now()`: reads the time.',
+        ].join('\n'), 'docs/api/clock.md');
+
+        const { lines } = buildNameChecks(entryNames);
+
+        expect(lines).toContain("type Check_Clock_method_now = Clock['now'];");
+    });
+
+    it('checks a method under any other heading as a method of Result', () => {
+        const entryNames = extractApiEntryNames([
+            '## `ErrorMatchBuilder<E, R>`',
+            '',
+            '- `.when(ErrorClass, handler)`: handles one error class.',
+            '',
+            '## Instance Methods',
+            '',
+            '- `.fold(onOk, onErr)`: folds both states.',
+        ].join('\n'), 'docs/api/result.md');
+
+        const { lines } = buildNameChecks(entryNames);
+
+        expect(lines).toContain("type Check_Result_method_fold = Result<unknown, unknown>['fold'];");
+    });
+});
