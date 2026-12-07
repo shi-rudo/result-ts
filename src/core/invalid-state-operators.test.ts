@@ -20,6 +20,8 @@ import { swap } from './swap';
 import { tap } from './tap';
 import { tapAsync } from './tapAsync';
 import { toPromise } from './toPromise';
+import { tryCatch } from './tryCatch';
+import { tryCatchAsync } from './tryCatchAsync';
 import { unwrap } from './unwrap';
 import { unwrapErr } from './unwrapErr';
 import { unwrapOrElse } from './unwrapOrElse';
@@ -58,6 +60,7 @@ describe('pipe operators invalid Result state handling', () => {
         expect(tap<number, string>({})(ok(1))).toEqual(ok(1));
         expect(() => tap<number, string>({})(malformed)).toThrow(InvalidResultStateError);
         expect(() => toPromise(malformed)).toThrow(InvalidResultStateError);
+        expect(() => tryCatch(() => 1)(malformed)).toThrow(InvalidResultStateError);
         expect(() => unwrap(malformed)).toThrow(InvalidResultStateError);
         expect(() => unwrapErr(malformed)).toThrow(InvalidResultStateError);
         expect(() => unwrapOrElse(malformed, error => error.length)).toThrow(InvalidResultStateError);
@@ -76,6 +79,7 @@ describe('pipe operators invalid Result state handling', () => {
 
         await expect(tapAsync<number, string>({})(ok(1))).resolves.toEqual(ok(1));
         await expect(tapAsync<number, string>({})(malformed)).rejects.toThrow(InvalidResultStateError);
+        await expect(tryCatchAsync(() => 1)(malformed)).rejects.toThrow(InvalidResultStateError);
         await expect(collectFirstOkParallelAsync([Promise.resolve(brandedMalformed)])).rejects.toThrow(InvalidResultStateError);
         await expect(collectFirstOkParallelAsync([Promise.resolve(brandedMalformed)])).rejects.toThrow('Result is neither Ok nor Err');
         await expect(collectFirstOkAsync([Promise.resolve(brandedMalformed)])).rejects.toThrow('Result is neither Ok nor Err');
