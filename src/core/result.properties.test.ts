@@ -41,6 +41,27 @@ describe('Result properties', () => {
         );
     });
 
+    it('flatMap with ok is a left identity', () => {
+        fc.assert(
+            fc.property(fc.integer(), fc.func(resultArbitrary), (value, f) => {
+                const out = ok<number, string>(value).pipe(flatMap(f));
+
+                expect(out).toEqual(f(value));
+            })
+        );
+    });
+
+    it('flatMap is associative', () => {
+        fc.assert(
+            fc.property(resultArbitrary, fc.func(resultArbitrary), fc.func(resultArbitrary), (result, f, g) => {
+                const nestedLeft = result.pipe(flatMap(f), flatMap(g));
+                const nestedRight = result.pipe(flatMap(value => f(value).pipe(flatMap(g))));
+
+                expect(nestedLeft).toEqual(nestedRight);
+            })
+        );
+    });
+
     it('sequence returns all values only when every Result is Ok', () => {
         fc.assert(
             fc.property(fc.array(resultArbitrary), results => {
