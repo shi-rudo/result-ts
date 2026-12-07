@@ -5,6 +5,8 @@ import { dirname, join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
 
+import { isEntryPoint } from './entry-point.mjs';
+
 const exec = promisify(execFile);
 const repoRoot = fileURLToPath(new URL('..', import.meta.url));
 
@@ -264,6 +266,6 @@ async function main() {
     }
 }
 
-if (process.argv[1] === fileURLToPath(import.meta.url)) {
+if (isEntryPoint(import.meta.url)) {
     await main();
 }
