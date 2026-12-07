@@ -11,7 +11,7 @@ describe('buildNameChecks', () => {
 
         const { lines } = buildNameChecks(entryNames);
 
-        expect(lines.filter(line => line.startsWith('type Check_method_fold '))).toHaveLength(1);
+        expect(lines.filter(line => line.startsWith('type Check_Result_method_fold '))).toHaveLength(1);
     });
 
     it('declares one check for a namespace member that two entries document', () => {
@@ -33,6 +33,6 @@ describe('buildNameChecks', () => {
 
         const { lines, locations } = buildNameChecks(entryNames);
 
-        expect(locations[lines.findIndex(line => line.startsWith('type Check_method_fold '))]).toBe('docs/api/result.md:1');
+        expect(locations[lines.findIndex(line => line.startsWith('type Check_Result_method_fold '))]).toBe('docs/api/result.md:1');
     });
 });

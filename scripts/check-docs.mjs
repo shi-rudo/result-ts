@@ -120,7 +120,7 @@ export function buildNameChecks(entryNames) {
         }
 
         if (entry.method) {
-            declareOnce(`type Check_method_${entry.method} = Result<unknown, unknown>['${entry.method}'];`, entry);
+            declareOnce(`type Check_${entry.name}_method_${entry.method} = Result<unknown, unknown>['${entry.method}'];`, entry);
         }
     }
 
