@@ -4,7 +4,7 @@ import type { Awaitable } from './pipeable';
 import { isResult } from './isResult';
 import { InvalidResultStateError } from '../errors';
 import { describeValue } from '../describeValue';
-import { isNativePromise } from '../isNativePromise';
+import { discardRejection } from '../discardRejection';
 
 type CollectFirstOkAsyncInput =
     | Promise<Result<any, any>>
@@ -51,9 +51,7 @@ export async function collectFirstOkAsync<const Inputs extends readonly CollectF
 
     // The handler marks the rejection as handled, and the loop still sees it
     // when it awaits the input.
-    for (const input of inputs) {
-        if (isNativePromise(input)) input.catch(() => {});
-    }
+    for (const input of inputs) discardRejection(input);
 
     for (const [index, input] of inputs.entries()) {
         const pendingResult = typeof input === 'function' ? input() : input;
