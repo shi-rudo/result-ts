@@ -15,9 +15,12 @@ type ErrValueOfInput<I> = ResolvedResult<I> extends Result<any, infer E> ? E : n
 /**
  * Parallel version of `collectFirstOkAsync`.
  *
- * - Starts all inputs immediately (Promises or Thunks). A thunk that throws
+ * - Runs every thunk immediately, in input order. A thunk that throws
  *   synchronously is a programmer error: the call rejects with that exception,
- *   as `collectFirstOkAsync` does.
+ *   as `collectFirstOkAsync` does, and calls the `then` of no thenable input.
+ * - Reads each attempt with `Promise.resolve`, like `Promise.all`. A value
+ *   from an untyped caller that is neither a promise nor a thunk therefore
+ *   counts as fulfilled, as it does in `collectFirstOkAsync`.
  * - Returns the first `Ok` as soon as it is available.
  * - If no `Ok` is found, returns an `Err` with all error values (in input order).
  * - A fulfilled value that is not a `Result` is a programmer error: the call
@@ -54,15 +57,21 @@ export async function collectFirstOkParallelAsync<const Inputs extends readonly 
     // catch branch.
     for (const input of inputs) discardRejection(input);
 
-    const started: Promise<unknown>[] = [];
+    const attempts: unknown[] = [];
     try {
         for (const input of inputs) {
-            started.push(typeof input === 'function' ? Promise.resolve(input()) : input);
+            attempts.push(typeof input === 'function' ? Promise.resolve(input()) : input);
         }
     } catch (bug) {
-        for (const promise of started) discardRejection(promise);
+        for (const attempt of attempts) discardRejection(attempt);
         throw bug;
     }
+
+    // The result of a thunk is wrapped at once, because its work has started
+    // and its rejection needs a handler even when a later thunk throws. A
+    // thenable input is wrapped only after every thunk ran, so that a thunk
+    // that throws leaves a lazy thenable unstarted.
+    const started = attempts.map(attempt => Promise.resolve(attempt));
 
     const firstOk = new Promise<Result<OkValue, ErrValue[]>>((resolve, reject) => {
         for (const [index, promise] of started.entries()) {

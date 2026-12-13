@@ -252,4 +252,48 @@ describe('collectFirstOkParallelAsync', () => {
 
         expect(result).toEqual(ok(1));
     });
+
+    it('reads a Result that an untyped caller passes directly as a fulfilled input', async () => {
+        const result = await collectFirstOkParallelAsync([Promise.reject('down'), ok(2)] as never);
+
+        expect(result).toEqual(ok(2));
+    });
+
+    it('rejects a plain input that is no Result with InvalidResultStateError', async () => {
+        await expect(collectFirstOkParallelAsync([5] as never)).rejects.toBeInstanceOf(InvalidResultStateError);
+    });
+
+    it('calls the then of a thenable input once', async () => {
+        const then = vi.fn((resolve: (value: unknown) => void) => resolve(ok(3)));
+
+        const result = await collectFirstOkParallelAsync([{ then }] as never);
+
+        expect(result).toEqual(ok(3));
+        expect(then).toHaveBeenCalledTimes(1);
+    });
+
+    it('does not start a thenable input when a later thunk throws', async () => {
+        const bug = new Error('bug');
+        const then = vi.fn();
+
+        await expect(collectFirstOkParallelAsync([{ then }, () => { throw bug; }] as never)).rejects.toBe(bug);
+        await new Promise(resolve => setTimeout(resolve, 0));
+
+        expect(then).not.toHaveBeenCalled();
+    });
+
+    it('handles the late rejection of a thenable that a thunk returned before a later thunk throws', async () => {
+        const bug = new Error('bug');
+        const inner = deferred<Result<number, string>>();
+        const started = { then: (onFulfilled: (value: unknown) => unknown, onRejected: (reason: unknown) => unknown) => inner.promise.then(onFulfilled, onRejected) };
+        const unhandled = vi.fn();
+        process.once('unhandledRejection', unhandled);
+
+        await expect(collectFirstOkParallelAsync([() => started, () => { throw bug; }] as never)).rejects.toBe(bug);
+        inner.reject('late rejection');
+
+        await new Promise(resolve => setTimeout(resolve, 0));
+        process.removeListener('unhandledRejection', unhandled);
+        expect(unhandled).not.toHaveBeenCalled();
+    });
 });
