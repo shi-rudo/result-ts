@@ -281,4 +281,19 @@ describe('collectFirstOkParallelAsync', () => {
 
         expect(then).not.toHaveBeenCalled();
     });
+
+    it('handles the late rejection of a thenable that a thunk returned before a later thunk throws', async () => {
+        const bug = new Error('bug');
+        const inner = deferred<Result<number, string>>();
+        const started = { then: (onFulfilled: (value: unknown) => unknown, onRejected: (reason: unknown) => unknown) => inner.promise.then(onFulfilled, onRejected) };
+        const unhandled = vi.fn();
+        process.once('unhandledRejection', unhandled);
+
+        await expect(collectFirstOkParallelAsync([() => started, () => { throw bug; }] as never)).rejects.toBe(bug);
+        inner.reject('late rejection');
+
+        await new Promise(resolve => setTimeout(resolve, 0));
+        process.removeListener('unhandledRejection', unhandled);
+        expect(unhandled).not.toHaveBeenCalled();
+    });
 });
