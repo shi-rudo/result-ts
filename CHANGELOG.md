@@ -2,7 +2,7 @@
 
 ## 2.0.0 - Unreleased
 
-Version 2 removes the APIs that 1.x deprecated. `docs/migration/v2.md` lists every breaking change with its replacement.
+`docs/migration/v2.md` lists every breaking change with its replacement.
 
 ### Removed
 
@@ -19,7 +19,7 @@ Version 2 removes the APIs that 1.x deprecated. `docs/migration/v2.md` lists eve
 - `fromSerialized()` stays; the deprecation from 1.2.0 is withdrawn. The recommended replacement, a hand-written check of `_tag`, turns a broken payload such as `{ _tag: 'Nope' }` into `err(undefined)`, while `fromSerialized()` rejects it. It takes a `SerializedResult<T, E>`, and its error names the expected shape.
 - `expectResult()` is now `expectOk()`. It matches `ExpectOkError`, `ERR_EXPECT_OK` and its counterpart `expectErr()`. The instance method `.expect()` keeps its name.
 - `recoverWith()` is now `recoverElse()`. A variant that computes its fallback with a function ends in `Else`: `unwrapOrElse`, `orElse`, `recoverElse`. `okIfLazy()` keeps its name, because both of its sides are computed, not only a fallback.
-- `and`, `or` and `orElse` also work as pipe operators, for example `result.pipe(or(fallback))`. Both forms type each side on its own: `and` returns `Result<U, E | F>`, and `or` and `orElse` return `Result<T | U, F>`.
+- `and`, `or` and `orElse` also work as pipe operators, for example `result.pipe(or(fallback))`. Both forms type each side on its own: `and` returns `Result<U, E | F>`, and `or` and `orElse` return `Result<T | U, F>`. They take four type parameters instead of three, so a call with three explicit type arguments no longer compiles.
 - `flatten` moved from `@shirudo/result/collections` to `@shirudo/result/operators`. The root entry exports it as before.
 - `matchErr()` and `matchErrAsync()` are now `matchErrorToResult()` and `matchErrorToResultAsync()`. Next to `matchError()` the old name differed only by an abbreviation, although one matcher returns a value and the other a Result. The builder types are `ErrorToResultMatchBuilder` and `AsyncErrorToResultMatchBuilder`, and the error for a handler that returns no Result is `MatchHandlerNotResultError` with the code `ERR_MATCH_HANDLER_NOT_RESULT`.
 - `ResultType<T, E>` is now `SerializedResult<T, E>`. The type is the serialized shape that `toSerialized()` returns, not the type of a Result.
@@ -30,7 +30,7 @@ Version 2 removes the APIs that 1.x deprecated. `docs/migration/v2.md` lists eve
 - `sequenceRecord()` leaves out a key that holds `undefined`, like a missing key. Before, it threw `InvalidResultStateError`, although the type of an optional key admits `undefined`. Other values that are no `Result` still throw.
 - `InvalidResultStateError` no longer starts its message with "Unreachable:". An optional second constructor argument replaces the default message. `sequenceRecord()`, `collectFirstOkAsync()` and `collectFirstOkParallelAsync()` use it to name the value that is no `Result`. The code `ERR_INVALID_RESULT_STATE` is unchanged.
 - A GitHub release of a version below the current `latest` publishes under the dist-tag `latest-<major>`, for example `latest-1`. `npm install @shirudo/result` keeps resolving to the newest major.
-- `Result.try()` takes an optional `errorMapper`, like `Result.tryAsync()`, `Result.fromThrowable()` and `Result.fromPromise()`. A typed error no longer needs a second step with `mapErr`. An exception that `errorMapper` throws is rethrown.
+- `Result.try()` takes an optional `errorMapper`, like `Result.tryAsync()`, `Result.fromThrowable()` and `Result.fromPromise()`. A typed error no longer needs a second step with `mapErr`. An exception that `errorMapper` throws is rethrown. A direct reference such as `fns.map(Result.try)` passes the array index as `errorMapper` and throws a `TypeError`; use `fns.map(fn => Result.try(fn))`.
 - The async operators `mapAsync`, `mapErrAsync`, `flatMapAsync`, `filterAsync`, `tapAsync`, `foldAsync`, `tryCatchAsync` and `tryMapAsync` accept callbacks that return a plain value, not only a promise. A synchronous step in a `.pipeAsync()` chain needed an `async` wrapper before, and `tapAsync({ ok: console.log })` did not compile. The async matchers already accepted both.
 - The operators `fold` and `foldAsync` return the union of both branches, like the method `.fold()`. They forced one type on both handlers, so `fold({ ok: value => value, err: error => error.message })` did not compile. A call with three explicit type arguments keeps compiling, because the type of the `err` branch defaults to the type of the `ok` branch.
 - The API reference lists the data-first functions, such as `unwrap(result)` and `expectOk(result, message)`, which the root entry exports next to the instance methods. `pnpm docs:check` now checks their names as well.
