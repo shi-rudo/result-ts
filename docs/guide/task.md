@@ -86,6 +86,8 @@ const result = await task(function* () {
 
 An `Err` yielded inside a `finally` block replaces the pending `Err`, exactly as a `throw` inside `finally` replaces a pending exception. The rest of that `finally` block is skipped, and outer `finally` blocks still run. A plain value yielded inside a `finally` block throws `TaskYieldNotResultError` after the remaining `finally` blocks ran.
 
+A `finally` block that returns a value replaces the pending `Err` with that value. A `continue` in a `finally` block does the same when the generator later returns a value, for example in a retry loop. A generator that completes with `undefined` keeps the pending `Err`. If a retry loop has no value to return, return `ok()`.
+
 ## Common Footgun
 
 Inside `task()`, use `yield* result`, not `yield result`.

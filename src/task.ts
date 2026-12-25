@@ -62,12 +62,22 @@ export async function task<const Y, const R, EThrown>(
         return { kind: 'throw', error: new InvalidResultStateError('task') };
     };
 
+    const toResult = (returned: unknown): Out => {
+        if (isResult(returned)) return returned as Out;
+        return ok<OkOfReturn<R>, ErrorOfYield<Y> | ErrOfReturn<R> | EThrown>(returned as OkOfReturn<R>);
+    };
+
     // Resume the suspended generator as if it returned, so its `finally`
     // blocks run before the workflow ends. Those blocks follow the same
     // yield protocol as the body: an Ok sends its value back, and an Err or
     // a non-Result replaces the pending completion and skips the rest of
     // that block, exactly like a `throw` inside `finally` replaces a pending
     // exception. Outer `finally` blocks still run.
+    //
+    // A `return` in a `finally` block, or a `continue` that lets the body
+    // finish, replaces the pending completion too. `undefined` does not: a
+    // delegated iterator that drops the return value, such as an iterator
+    // helper, completes the generator the same way, and the Err would be lost.
     const abandon = async (
         pending: Completion<OkOfReturn<R>, ErrorOfYield<Y> | ErrOfReturn<R> | EThrown>
     ): Promise<Completion<OkOfReturn<R>, ErrorOfYield<Y> | ErrOfReturn<R> | EThrown>> => {
@@ -83,7 +93,8 @@ export async function task<const Y, const R, EThrown>(
             completion = decision;
             step = await iterator.return(undefined as unknown as R);
         }
-        return completion;
+        const returned = await step.value;
+        return returned === undefined ? completion : { kind: 'return', result: toResult(returned) };
     };
 
     let input: unknown = undefined;
@@ -99,9 +110,7 @@ export async function task<const Y, const R, EThrown>(
 
         if (step.done) {
             try {
-                const awaited = await step.value;
-                if (isResult(awaited)) return awaited as Out;
-                return ok<OkOfReturn<R>, ErrorOfYield<Y> | ErrOfReturn<R> | EThrown>(awaited as OkOfReturn<R>);
+                return toResult(await step.value);
             } catch (caught) {
                 if (!onThrow) throw caught;
                 return err<ErrorOfYield<Y> | ErrOfReturn<R> | EThrown, OkOfReturn<R>>(onThrow(caught));
