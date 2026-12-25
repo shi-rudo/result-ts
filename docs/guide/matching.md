@@ -66,7 +66,9 @@ if (result.isErr()) {
 }
 ```
 
-Tagged unions matched with `.whenTag(...)` or `matchTag(...)` do not need this, because literal tags are always distinguishable.
+Tagged unions matched with `.whenTag(...)` or `matchTag(...)` do not need this, because literal tags are always distinguishable. The tag argument must then be one literal. A tag of type `string` or of a union type, such as a property of an object without `as const`, still matches at runtime, but it does not count as a handled case. Finish such a chain with `.otherwise(...)`.
+
+An error type can hold several tags, for example a class with `code: 'not_found' | 'forbidden'`. `.whenTag(...)` narrows the error to the matched tag, and the class stays an open case until `.when(...)` or `.otherwise(...)` handles it. `matchTag(...)` accepts one handler per tag of such a class.
 
 ## Discriminated Unions
 

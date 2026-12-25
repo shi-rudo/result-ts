@@ -7,9 +7,37 @@ export type TypeGuard<E, A extends E> = (error: E) => error is A;
 type TaggedBy<K extends PropertyKey, V extends PropertyKey> = { readonly [P in K]: V };
 type Awaitable<T> = T | Promise<T>;
 type TagValue<E, K extends keyof E> = Extract<E[K], PropertyKey>;
-type TagHandlerMap<E, K extends keyof E> = {
-    readonly [V in TagValue<E, K>]: (error: Extract<E, Record<K, V>>) => unknown;
-};
+type IsAny<T> = 0 extends 1 & T ? true : false;
+type IsUnion<T, Member = T> = T extends unknown ? ([Member] extends [T] ? false : true) : never;
+// `{}` satisfies a record over `string`, `number` or a template literal, but
+// not a record that requires one literal key.
+type IsBroadKey<V extends PropertyKey> = V extends unknown ? ({} extends Record<V, 1> ? true : false) : never;
+type IsSingleLiteral<V extends PropertyKey> = true extends IsBroadKey<V> | IsUnion<V> ? false : true;
+
+/** The members of `E` that can carry the tag `V` under `K`, narrowed to that tag. */
+type TaggedMember<E, K extends PropertyKey, V extends PropertyKey> = E extends unknown
+    ? K extends keyof E
+        ? [E[K] & V] extends [never]
+            ? never
+            : E extends TaggedBy<K, V>
+              ? E
+              : E & { readonly [P in K]: E[K] & V }
+        : unknown extends E
+          ? TaggedBy<K, V>
+          : never
+    : never;
+
+// Only a single literal proves at compile time which members the tag handles.
+type WithoutTag<E, K extends PropertyKey, V extends PropertyKey> =
+    [IsSingleLiteral<K>, IsSingleLiteral<V>] extends [true, true] ? Exclude<E, TaggedBy<K, V>> : E;
+
+// A map cannot hold a handler for every value of a tag such as `string`.
+type TagHandlerMap<E, K extends keyof E> =
+    IsAny<TagValue<E, K>> extends true
+        ? Readonly<Record<PropertyKey, (error: any) => unknown>>
+        : true extends IsBroadKey<TagValue<E, K>>
+          ? never
+          : { readonly [V in TagValue<E, K>]: (error: TaggedMember<E, K, V>) => unknown };
 type TagHandlerReturn<Handlers> = {
     [K in keyof Handlers]: Handlers[K] extends (...args: any[]) => infer R ? R : never;
 }[keyof Handlers];
@@ -96,21 +124,21 @@ export class ErrorMatchBuilder<E, R> {
         return this as unknown as ErrorMatchBuilder<Exclude<E, A>, R | R1>;
     }
 
-    whenTag<K extends PropertyKey, V extends PropertyKey, A extends E = Extract<E, TaggedBy<K, V>>, R1 = never>(
+    whenTag<K extends PropertyKey, V extends PropertyKey, R1>(
         key: K,
         tag: V,
-        handler: (error: A) => R1
-    ): ErrorMatchBuilder<Exclude<E, A>, R | R1> {
-        if (this.#matched) return this as unknown as ErrorMatchBuilder<Exclude<E, A>, R | R1>;
+        handler: (error: TaggedMember<E, K, V>) => R1
+    ): ErrorMatchBuilder<WithoutTag<E, K, V>, R | R1> {
+        if (this.#matched) return this as unknown as ErrorMatchBuilder<WithoutTag<E, K, V>, R | R1>;
 
         if (matchesTag(this.#error, key, tag)) {
-            return new ErrorMatchBuilder(this.#error, true, handler(this.#error as A)) as unknown as ErrorMatchBuilder<
-                Exclude<E, A>,
+            return new ErrorMatchBuilder(this.#error, true, handler(this.#error as TaggedMember<E, K, V>)) as unknown as ErrorMatchBuilder<
+                WithoutTag<E, K, V>,
                 R | R1
             >;
         }
 
-        return this as unknown as ErrorMatchBuilder<Exclude<E, A>, R | R1>;
+        return this as unknown as ErrorMatchBuilder<WithoutTag<E, K, V>, R | R1>;
     }
 
     otherwise<R2>(handler: (error: E) => R2): R | R2 {
@@ -168,19 +196,19 @@ export class AsyncErrorMatchBuilder<E, R> {
         return this as unknown as AsyncErrorMatchBuilder<Exclude<E, A>, R | R1>;
     }
 
-    whenTag<K extends PropertyKey, V extends PropertyKey, A extends E = Extract<E, TaggedBy<K, V>>, R1 = never>(
+    whenTag<K extends PropertyKey, V extends PropertyKey, R1>(
         key: K,
         tag: V,
-        handler: (error: A) => Awaitable<R1>
-    ): AsyncErrorMatchBuilder<Exclude<E, A>, R | R1> {
-        if (this.#matched) return this as unknown as AsyncErrorMatchBuilder<Exclude<E, A>, R | R1>;
+        handler: (error: TaggedMember<E, K, V>) => Awaitable<R1>
+    ): AsyncErrorMatchBuilder<WithoutTag<E, K, V>, R | R1> {
+        if (this.#matched) return this as unknown as AsyncErrorMatchBuilder<WithoutTag<E, K, V>, R | R1>;
 
         if (matchesTag(this.#error, key, tag)) {
-            const run = (): Awaitable<R1> => handler(this.#error as A);
-            return new AsyncErrorMatchBuilder(this.#error, true, run) as unknown as AsyncErrorMatchBuilder<Exclude<E, A>, R | R1>;
+            const run = (): Awaitable<R1> => handler(this.#error as TaggedMember<E, K, V>);
+            return new AsyncErrorMatchBuilder(this.#error, true, run) as unknown as AsyncErrorMatchBuilder<WithoutTag<E, K, V>, R | R1>;
         }
 
-        return this as unknown as AsyncErrorMatchBuilder<Exclude<E, A>, R | R1>;
+        return this as unknown as AsyncErrorMatchBuilder<WithoutTag<E, K, V>, R | R1>;
     }
 
     async otherwise<R2>(handler: (error: E) => Awaitable<R2>): Promise<R | R2> {
@@ -273,25 +301,25 @@ export class ErrorToResultMatchBuilder<T, E, OutT, OutE> {
         return this as unknown as ErrorToResultMatchBuilder<T, Exclude<E, A>, OutT | OkOfResult<R1>, OutE | ErrOfResult<R1>>;
     }
 
-    whenTag<K extends PropertyKey, V extends PropertyKey, A extends E = Extract<E, TaggedBy<K, V>>, R1 extends Result<any, any> = never>(
+    whenTag<K extends PropertyKey, V extends PropertyKey, R1 extends Result<any, any>>(
         key: K,
         tag: V,
-        handler: (error: A) => R1
-    ): ErrorToResultMatchBuilder<T, Exclude<E, A>, OutT | OkOfResult<R1>, OutE | ErrOfResult<R1>> {
-        if (this.#resolved) return this as unknown as ErrorToResultMatchBuilder<T, Exclude<E, A>, OutT | OkOfResult<R1>, OutE | ErrOfResult<R1>>;
+        handler: (error: TaggedMember<E, K, V>) => R1
+    ): ErrorToResultMatchBuilder<T, WithoutTag<E, K, V>, OutT | OkOfResult<R1>, OutE | ErrOfResult<R1>> {
+        if (this.#resolved) return this as unknown as ErrorToResultMatchBuilder<T, WithoutTag<E, K, V>, OutT | OkOfResult<R1>, OutE | ErrOfResult<R1>>;
 
         if (matchesTag(this.#error, key, tag)) {
-            const out = handler(this.#error as A);
+            const out = handler(this.#error as TaggedMember<E, K, V>);
             const resolved = expectResultReturn(out, 'whenTag');
             return new ErrorToResultMatchBuilder(this.#error, resolved) as unknown as ErrorToResultMatchBuilder<
                 T,
-                Exclude<E, A>,
+                WithoutTag<E, K, V>,
                 OutT | OkOfResult<R1>,
                 OutE | ErrOfResult<R1>
             >;
         }
 
-        return this as unknown as ErrorToResultMatchBuilder<T, Exclude<E, A>, OutT | OkOfResult<R1>, OutE | ErrOfResult<R1>>;
+        return this as unknown as ErrorToResultMatchBuilder<T, WithoutTag<E, K, V>, OutT | OkOfResult<R1>, OutE | ErrOfResult<R1>>;
     }
 
     otherwise<R2 extends Result<any, any>>(handler: (error: E) => R2): Result<T | OutT | OkOfResult<R2>, OutE | ErrOfResult<R2>> {
@@ -368,24 +396,24 @@ export class AsyncErrorToResultMatchBuilder<T, E, OutT, OutE> {
         return this as unknown as AsyncErrorToResultMatchBuilder<T, Exclude<E, A>, OutT | OkOfResult<R1>, OutE | ErrOfResult<R1>>;
     }
 
-    whenTag<K extends PropertyKey, V extends PropertyKey, A extends E = Extract<E, TaggedBy<K, V>>, R1 extends Result<any, any> = never>(
+    whenTag<K extends PropertyKey, V extends PropertyKey, R1 extends Result<any, any>>(
         key: K,
         tag: V,
-        handler: (error: A) => Awaitable<R1>
-    ): AsyncErrorToResultMatchBuilder<T, Exclude<E, A>, OutT | OkOfResult<R1>, OutE | ErrOfResult<R1>> {
-        if (this.#resolve) return this as unknown as AsyncErrorToResultMatchBuilder<T, Exclude<E, A>, OutT | OkOfResult<R1>, OutE | ErrOfResult<R1>>;
+        handler: (error: TaggedMember<E, K, V>) => Awaitable<R1>
+    ): AsyncErrorToResultMatchBuilder<T, WithoutTag<E, K, V>, OutT | OkOfResult<R1>, OutE | ErrOfResult<R1>> {
+        if (this.#resolve) return this as unknown as AsyncErrorToResultMatchBuilder<T, WithoutTag<E, K, V>, OutT | OkOfResult<R1>, OutE | ErrOfResult<R1>>;
 
         if (matchesTag(this.#error, key, tag)) {
-            const resolve = async (): Promise<Result<any, any>> => expectResultReturn(await handler(this.#error as A), 'whenTag');
+            const resolve = async (): Promise<Result<any, any>> => expectResultReturn(await handler(this.#error as TaggedMember<E, K, V>), 'whenTag');
             return new AsyncErrorToResultMatchBuilder(this.#error, resolve) as unknown as AsyncErrorToResultMatchBuilder<
                 T,
-                Exclude<E, A>,
+                WithoutTag<E, K, V>,
                 OutT | OkOfResult<R1>,
                 OutE | ErrOfResult<R1>
             >;
         }
 
-        return this as unknown as AsyncErrorToResultMatchBuilder<T, Exclude<E, A>, OutT | OkOfResult<R1>, OutE | ErrOfResult<R1>>;
+        return this as unknown as AsyncErrorToResultMatchBuilder<T, WithoutTag<E, K, V>, OutT | OkOfResult<R1>, OutE | ErrOfResult<R1>>;
     }
 
     async otherwise<R2 extends Result<any, any>>(
