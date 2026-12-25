@@ -1,11 +1,11 @@
-import type { Result } from './result';
+import type { AnyResult, OkValueOf } from './resultMembers';
 import { InvalidResultStateError } from '../errors';
 
 /**
  * Converts a Result to a Promise.
  * Ok → resolve(value), Err → reject(error)
  */
-export function toPromise<T, E>(result: Result<T, E>): Promise<T> {
+export function toPromise<R extends AnyResult>(result: R): Promise<OkValueOf<R>> {
     if (result.isOk()) {
         return Promise.resolve(result.value);
     }

@@ -1,3 +1,4 @@
+import type { AnyResult, ErrValueOf, OkValueOf } from './resultMembers';
 import type { Result } from './result';
 import { InvalidResultStateError } from '../errors';
 
@@ -11,8 +12,8 @@ function orImpl<T, E, U, F>(result: Result<T, E>, other: Result<U, F>): Result<T
  * Fallback to another Result if the first is Err.
  * Corresponds to Rust `or`.
  */
-export function or<T, E, U, F>(result: Result<T, E>, other: Result<U, F>): Result<T | U, F>;
-export function or<T, E, U, F>(other: Result<U, F>): (result: Result<T, E>) => Result<T | U, F>;
+export function or<R extends AnyResult, S extends AnyResult>(result: R, other: S): Result<OkValueOf<R> | OkValueOf<S>, ErrValueOf<S>>;
+export function or<T, E, S extends AnyResult>(other: S): (result: Result<T, E>) => Result<T | OkValueOf<S>, ErrValueOf<S>>;
 export function or(...args: unknown[]): unknown {
     if (args.length === 1) {
         const other = args[0] as Result<any, any>;

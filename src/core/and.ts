@@ -1,3 +1,4 @@
+import type { AnyResult, ErrValueOf, OkValueOf } from './resultMembers';
 import type { Result } from './result';
 import { InvalidResultStateError } from '../errors';
 
@@ -11,8 +12,8 @@ function andImpl<T, E, U, F>(result: Result<T, E>, other: Result<U, F>): Result<
  * Combines two Results. Returns the second one only if the first is Ok.
  * Corresponds to Rust `and`.
  */
-export function and<T, E, U, F>(result: Result<T, E>, other: Result<U, F>): Result<U, E | F>;
-export function and<T, E, U, F>(other: Result<U, F>): (result: Result<T, E>) => Result<U, E | F>;
+export function and<R extends AnyResult, S extends AnyResult>(result: R, other: S): Result<OkValueOf<S>, ErrValueOf<R> | ErrValueOf<S>>;
+export function and<T, E, S extends AnyResult>(other: S): (result: Result<T, E>) => Result<OkValueOf<S>, E | ErrValueOf<S>>;
 export function and(...args: unknown[]): unknown {
     if (args.length === 1) {
         const other = args[0] as Result<any, any>;
