@@ -24,3 +24,25 @@ const generatedReturningResult = task(function* () {
 type GenUnionsYieldedAndReturnedResultErrors = Expect<
     Equal<typeof generatedReturningResult, Promise<Result<string, 'yield-error' | 'return-error'>>>
 >;
+
+declare const active: boolean;
+
+const generatedReturningValueOrErr = task(function* () {
+    const id = yield* ok<number, 'id-error'>(1);
+    if (!active) return err<'inactive', never>('inactive');
+    return id;
+});
+
+type GenKeepsTheErrorOfAnEarlyReturnNextToAValue = Expect<
+    Equal<typeof generatedReturningValueOrErr, Promise<Result<number, 'id-error' | 'inactive'>>>
+>;
+
+const asyncGeneratedReturningValueOrErr = task(async function* () {
+    const id = yield* ok<number, 'id-error'>(1);
+    if (!active) return err<'inactive', never>('inactive');
+    return id;
+});
+
+type AsyncGenKeepsTheErrorOfAnEarlyReturnNextToAValue = Expect<
+    Equal<typeof asyncGeneratedReturningValueOrErr, Promise<Result<number, 'id-error' | 'inactive'>>>
+>;

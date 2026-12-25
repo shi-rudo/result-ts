@@ -9,9 +9,13 @@ type ErrorOfYield<Y> = Y extends Result<any, infer E> ? E : never;
 
 type OnThrow<E> = (error: unknown) => E;
 
-type AwaitedReturn<R> = Awaited<R>;
-type OkOfReturn<R> = AwaitedReturn<R> extends Result<infer T, any> ? T : AwaitedReturn<R>;
-type ErrOfReturn<R> = AwaitedReturn<R> extends Result<any, infer E> ? E : never;
+// A generator can return a plain value in one branch and a Result in another.
+// The conditions take the awaited return as a naked type parameter, so they
+// distribute over that union and read each member on its own.
+type OkOfAwaitedReturn<A> = A extends Result<infer T, any> ? T : A;
+type ErrOfAwaitedReturn<A> = A extends Result<any, infer E> ? E : never;
+type OkOfReturn<R> = OkOfAwaitedReturn<Awaited<R>>;
+type ErrOfReturn<R> = ErrOfAwaitedReturn<Awaited<R>>;
 
 /**
  * What the runner does with a yielded value: resume the generator with the

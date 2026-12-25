@@ -20,7 +20,7 @@ const pipeOverload = (n) => {
     const params = ['this: A'];
     for (let i = 0; i < n; i++) {
         const name = LETTERS[i].toLowerCase() + LETTERS[i + 1].toLowerCase();
-        params.push(`${name}: UnaryFunction<${LETTERS[i]}, ${LETTERS[i + 1]}>`);
+        params.push(`${name}: UnaryFunction<PipeInput<${LETTERS[i]}>, ${LETTERS[i + 1]}>`);
     }
     const ret = LETTERS[n];
 
@@ -35,7 +35,7 @@ const pipeAsyncOverload = (n) => {
     const params = ['this: A'];
     for (let i = 0; i < n; i++) {
         const name = LETTERS[i].toLowerCase() + LETTERS[i + 1].toLowerCase();
-        const input = i === 0 ? LETTERS[i] : `Awaited<${LETTERS[i]}>`;
+        const input = i === 0 ? `PipeInput<${LETTERS[i]}>` : `PipeInput<Awaited<${LETTERS[i]}>>`;
         params.push(`${name}: UnaryFunction<${input}, ${LETTERS[i + 1]}>`);
     }
     const ret = `Promise<Awaited<${LETTERS[n]}>>`;
@@ -49,8 +49,24 @@ const range = Array.from({ length: MAX_OPERATORS + 1 }, (_, i) => i);
 const content = `// AUTO-GENERATED FILE — do not edit by hand.
 // Regenerate with: pnpm generate:pipeable (scripts/generate-pipeable.mjs)
 
+import type { Err, Ok, Result } from './result';
+
 export type UnaryFunction<Input, Output> = (input: Input) => Output;
 export type Awaitable<T> = T | Promise<T>;
+
+// Two branches that return \`ok(value)\` and \`err(error)\` give the union
+// \`Err<never, E> | Ok<T, never>\`. An operator such as \`map\` infers its type
+// parameters from its input type, and from that union it infers \`never\` for
+// both. Each step therefore receives the union as one \`Result<T, E>\`. A
+// single \`Ok\` or \`Err\` keeps its narrowed type, and other values pass as
+// they are.
+type PipeInput<A> = [A] extends [Ok<any, any>]
+    ? A
+    : [A] extends [Err<any, any>]
+      ? A
+      : [A] extends [Result<infer T, infer E>]
+        ? Result<T, E>
+        : A;
 
 export abstract class Pipeable {
     // -------------------------------------------------------------------------
