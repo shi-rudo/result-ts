@@ -774,3 +774,22 @@ describe('task() yield protocol inside finally blocks (result-ts-46w)', () => {
         expect(log).toEqual(['outer finally']);
     });
 });
+
+describe('task() with a yielded promise', () => {
+    it('leaves no unhandled rejection when a promise is yielded without yield*', async () => {
+        const unhandled: unknown[] = [];
+        const record = (reason: unknown): void => { unhandled.push(reason); };
+        process.on('unhandledRejection', record);
+
+        try {
+            await expect(task(function* () {
+                yield Promise.reject(new Error('connection refused'));
+            })).rejects.toBeInstanceOf(TaskYieldNotResultError);
+            await new Promise(resolve => setTimeout(resolve, 10));
+        } finally {
+            process.off('unhandledRejection', record);
+        }
+
+        expect(unhandled).toEqual([]);
+    });
+});

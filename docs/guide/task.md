@@ -103,4 +103,4 @@ const result = task(function* () {
 });
 ```
 
-If a plain value is yielded, `task()` throws `TaskYieldNotResultError`.
+If a plain value or a promise is yielded, `task()` throws `TaskYieldNotResultError`. It discards the rejection of that promise.

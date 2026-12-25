@@ -2,6 +2,7 @@ import type { Result } from './core/result';
 import { err, ok } from './core/result';
 import { isResult } from './core/isResult';
 import { InvalidResultStateError, TaskYieldNotResultError } from './errors';
+import { discardRejection } from './discardRejection';
 
 type AnyGenerator<Y = unknown, R = unknown, N = unknown> = Generator<Y, R, N> | AsyncGenerator<Y, R, N>;
 
@@ -52,7 +53,10 @@ export async function task<const Y, const R, EThrown>(
     const iterator = makeGenerator();
 
     const decide = (yielded: unknown): Decision<OkOfReturn<R>, ErrorOfYield<Y> | ErrOfReturn<R> | EThrown> => {
-        if (!isResult(yielded)) return { kind: 'throw', error: new TaskYieldNotResultError(yielded) };
+        if (!isResult(yielded)) {
+            discardRejection(yielded);
+            return { kind: 'throw', error: new TaskYieldNotResultError(yielded) };
+        }
         if (yielded.isOk()) return { kind: 'continue', input: yielded.value };
         if (yielded.isErr()) return { kind: 'return', result: yielded as Out };
         return { kind: 'throw', error: new InvalidResultStateError('task') };
