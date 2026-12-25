@@ -1,11 +1,11 @@
-import type { Result } from './result';
+import type { AnyResult, ErrValueOf } from './resultMembers';
 import { ExpectErrError, InvalidResultStateError } from '../errors';
 
 /**
  * Returns the error or throws an Error with a custom message.
  * Corresponds to Rust `expect_err`.
  */
-export function expectErr<T, E>(result: Result<T, E>, message: string): E {
+export function expectErr<R extends AnyResult>(result: R, message: string): ErrValueOf<R> {
     if (result.isErr()) {
         return result.error;
     }
