@@ -24,6 +24,8 @@ A maintainer with npm publish rights can also publish from a local machine. The 
 
 The brand is a registered symbol (`Symbol.for('@shirudo/result.brand')`), so two copies of the package recognize the Results of each other. JSON cannot carry a symbol, but code in the same process can forge the brand. `isResult()` therefore separates a Result from plain data. It is no defense against a crafted object.
 
+A record that holds foreign keys can reach `sequenceRecord()`, for example after `Object.fromEntries` over `JSON.parse` output. `sequenceRecord()` defines each key of the result as an own data property. A key `__proto__` therefore stays a property, and it cannot change the prototype of the result.
+
 The error messages of the library convert a payload to a string inside a guard. The conversion runs the `toString`, `valueOf`, or `Symbol.toPrimitive` of the payload. If that code throws, the message falls back to `Object.prototype.toString`, and the coded library error still reaches the caller.
 
 ## Secrets

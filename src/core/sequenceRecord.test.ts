@@ -94,6 +94,26 @@ describe('sequenceRecord', () => {
         expect('b' in result.unwrap()).toBe(false);
     });
 
+    it('keeps an own key __proto__ as a property and leaves the prototype alone', () => {
+        const parsed = JSON.parse('{"name": "a", "__proto__": {"isAdmin": true}}') as Record<string, unknown>;
+        const record = Object.fromEntries(Object.entries(parsed).map(([key, value]) => [key, ok(value)]));
+
+        const value = sequenceRecord(record).unwrap() as Record<string, unknown>;
+
+        expect(Object.getPrototypeOf(value)).toBe(Object.prototype);
+        expect(Object.keys(value)).toEqual(['name', '__proto__']);
+        expect(Object.getOwnPropertyDescriptor(value, '__proto__')?.value).toEqual({ isAdmin: true });
+        expect(value.isAdmin).toBeUndefined();
+    });
+
+    it('keeps a primitive value under an own key __proto__', () => {
+        const record = Object.fromEntries([['__proto__', ok(42)]]);
+
+        const value = sequenceRecord(record).unwrap();
+
+        expect(Object.getOwnPropertyDescriptor(value, '__proto__')?.value).toBe(42);
+    });
+
     it('sequences a conditionally spread key', () => {
         const withB = sequenceRecord({ a: ok(1), ...(true as boolean ? { b: ok(2) } : {}) });
         const withoutB = sequenceRecord({ a: ok(1), ...(false as boolean ? { b: ok(2) } : {}) });
