@@ -4,7 +4,7 @@
 import type { Err, Ok, Result } from './result';
 
 export type UnaryFunction<Input, Output> = (input: Input) => Output;
-export type Awaitable<T> = T | Promise<T>;
+export type Awaitable<T> = T | PromiseLike<T>;
 
 // Two branches that return `ok(value)` and `err(error)` give the union
 // `Err<never, E> | Ok<T, never>`. An operator such as `map` infers its type

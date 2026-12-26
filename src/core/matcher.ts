@@ -5,7 +5,7 @@ import { isResult } from './isResult';
 export type Ctor<T> = abstract new (...args: any[]) => T;
 export type TypeGuard<E, A extends E> = (error: E) => error is A;
 type TaggedBy<K extends PropertyKey, V extends PropertyKey> = { readonly [P in K]: V };
-type Awaitable<T> = T | Promise<T>;
+type Awaitable<T> = T | PromiseLike<T>;
 type TagValue<E, K extends keyof E> = Extract<E[K], PropertyKey>;
 type TagHandlerMap<E, K extends keyof E> = {
     readonly [V in TagValue<E, K>]: (error: Extract<E, Record<K, V>>) => unknown;

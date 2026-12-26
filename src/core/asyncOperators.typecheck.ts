@@ -1,4 +1,5 @@
 import {
+    collectFirstOkAsync,
     filterAsync,
     flatMapAsync,
     foldAsync,
@@ -48,3 +49,52 @@ type TryCatchAsyncAcceptsASynchronousFunction = Expect<Equal<typeof caught, Prom
 
 const triedMap = source.pipeAsync(tryMapAsync(value => value.toFixed(2), () => 'format' as const));
 type TryMapAsyncAcceptsASynchronousProjection = Expect<Equal<typeof triedMap, Promise<Result<string, 'parse' | 'format'>>>>;
+
+// A lazy query of a database library is often a `PromiseLike` without `catch` and `finally`.
+declare class Rows implements PromiseLike<string[]> {
+    where(column: string): this;
+    then<A = string[], B = never>(
+        onFulfilled?: ((rows: string[]) => A | PromiseLike<A>) | null,
+        onRejected?: ((reason: unknown) => B | PromiseLike<B>) | null
+    ): PromiseLike<A | B>;
+}
+declare function query(): Rows;
+declare const condition: boolean;
+declare function queryResult(): PromiseLike<Result<string, 'range'>>;
+
+const thenables = {
+    mapAsync: source.pipeAsync(mapAsync(query)),
+    mapErrAsync: source.pipeAsync(mapErrAsync(query)),
+    tryMapAsync: source.pipeAsync(tryMapAsync(query, () => 'query' as const)),
+    tryCatchAsync: source.pipeAsync(tryCatchAsync(query, () => 'query' as const)),
+    foldAsync: source.pipeAsync(foldAsync({ ok: query, err: query })),
+    flatMapAsync: source.pipeAsync(flatMapAsync(queryResult)),
+    eitherBranch: source.pipeAsync(mapAsync(async () => (condition ? query() : 'cached' as const))),
+    thunk: collectFirstOkAsync([queryResult]),
+};
+type AsyncCallbacksUnwrapAThenable = Expect<Equal<typeof thenables, {
+    mapAsync: Promise<Result<string[], 'parse'>>;
+    mapErrAsync: Promise<Result<number, string[]>>;
+    tryMapAsync: Promise<Result<string[], 'parse' | 'query'>>;
+    tryCatchAsync: Promise<Result<string[], 'parse' | 'query'>>;
+    foldAsync: Promise<string[]>;
+    flatMapAsync: Promise<Result<string, 'parse' | 'range'>>;
+    eitherBranch: Promise<Result<string[] | 'cached', 'parse'>>;
+    thunk: Promise<Result<string, unknown[]>>;
+}>>;
+
+declare const failed: Result<number, Error>;
+if (!failed.isErr()) throw new Error('expected Err');
+const matchedThenable = failed.matchErrorAsync().when(Error, query).run();
+const fallbackThenable = failed.matchErrorAsync().otherwise(query);
+const recoveredThenable = failed.matchErrorToResultAsync().when(Error, queryResult).run();
+type AsyncMatchersUnwrapAThenable = [
+    Expect<Equal<typeof matchedThenable, Promise<string[]>>>,
+    Expect<Equal<typeof fallbackThenable, Promise<string[]>>>,
+    Expect<Equal<typeof recoveredThenable, Promise<Result<number | string, 'range'>>>>,
+];
+
+// A generic caller keeps its own type parameter instead of `Awaited<U>`.
+export function mapLater<T, E, U>(result: Result<T, E>, project: (value: T) => U | PromiseLike<U>): Promise<Result<U, E>> {
+    return result.pipeAsync(mapAsync(project));
+}
