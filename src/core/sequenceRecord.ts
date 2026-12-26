@@ -57,7 +57,10 @@ export function sequenceRecord<
         }
 
         if (result.isOk()) {
-            out[key] = result.value as Out[typeof key];
+            // An assignment to the key `__proto__` runs the setter of
+            // `Object.prototype` and replaces the prototype of `out`. A record
+            // built from `JSON.parse` output can hold that key as its own.
+            Object.defineProperty(out, key, { value: result.value, enumerable: true, writable: true, configurable: true });
             continue;
         }
         if (result.isErr()) return result as unknown as Result<Out, E>;
