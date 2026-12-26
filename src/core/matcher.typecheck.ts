@@ -175,3 +175,62 @@ if (!lookalike.isErr()) {
 // Documented limit: classes of the same shape count as one case, so this compiles
 // and rethrows the Timeout at runtime. A distinguishing member per class restores the guard.
 lookalike.matchError().when(LookalikeNotFound, () => 'not found' as const).run();
+
+declare const broadTag: string;
+declare const eitherTag: 'network' | 'validation';
+
+// @ts-expect-error a tag of type string can match no member, so it handles no case.
+tagged.matchError().whenTag('type', broadTag, () => 'handled').run();
+// @ts-expect-error a union tag matches one member at runtime, so it handles no case.
+tagged.matchError().whenTag('type', eitherTag, () => 'handled').run();
+// @ts-expect-error the same holds for the async matcher.
+tagged.matchErrorAsync().whenTag('type', broadTag, () => 'handled').run();
+// @ts-expect-error the same holds for the matcher that returns a Result.
+tagged.matchErrorToResult().whenTag('type', broadTag, () => ok(1)).run();
+// @ts-expect-error the same holds for the async matcher that returns a Result.
+tagged.matchErrorToResultAsync().whenTag('type', broadTag, () => ok(1)).run();
+
+const broadTagWithFallback = tagged
+    .matchError()
+    .whenTag('type', broadTag, error => error)
+    .otherwise(error => error.type);
+type ABroadTagKeepsEveryCaseOpen = Expect<Equal<typeof broadTagWithFallback, TaggedError | 'network' | 'validation'>>;
+
+// @ts-expect-error an annotated handler parameter does not count as more handled cases.
+tagged.matchError().whenTag('type', 'network', (_error: TaggedError) => 'handled').run();
+
+class ApiError extends Error {
+    readonly code!: 'not_found' | 'forbidden';
+}
+
+declare const apiFailure: Result<number, ApiError | { readonly code: 'offline'; readonly since: number }>;
+if (!apiFailure.isErr()) throw new Error('expected Err');
+
+const unionTagHandlers = matchTag(apiFailure, 'code', {
+    not_found: error => [error.code, error.message] as const,
+    forbidden: error => [error.code, error.message] as const,
+    offline: error => error.since,
+});
+type MatchTagNarrowsAMemberWithAUnionTag = Expect<
+    Equal<typeof unionTagHandlers, readonly ['not_found', string] | readonly ['forbidden', string] | number>
+>;
+
+const partlyHandled = apiFailure
+    .matchError()
+    .whenTag('code', 'not_found', error => error.code)
+    .whenTag('code', 'offline', error => error.since)
+    .when(ApiError, error => error.name)
+    .run();
+type AMemberWithAUnionTagStaysOpenUntilItsClassIsHandled = Expect<Equal<typeof partlyHandled, string | number>>;
+
+// @ts-expect-error one tag of a member with a union tag does not handle the member.
+apiFailure.matchError().whenTag('code', 'not_found', () => 1).whenTag('code', 'offline', () => 2).run();
+
+declare const broadFailure: Result<number, { readonly code: string }>;
+// @ts-expect-error a map cannot hold a handler for every string.
+matchTag(broadFailure, 'code', { other: () => 1 });
+
+declare const unknownFailure: Result<number, unknown>;
+if (!unknownFailure.isErr()) throw new Error('expected Err');
+const unknownCode = unknownFailure.matchError().whenTag('code', 'ENOENT', error => error).otherwise(() => null);
+type WhenTagNarrowsAnUnknownError = Expect<Equal<typeof unknownCode, { readonly code: 'ENOENT' } | null>>;

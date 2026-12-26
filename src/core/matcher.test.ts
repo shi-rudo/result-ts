@@ -773,3 +773,21 @@ describe('Async matcher laziness (regression: unhandled rejection on abandoned c
         expect(out.unwrapOr(0)).toBe(42);
     });
 });
+
+describe('matchErrorToResult() with an async handler', () => {
+    it('leaves no unhandled rejection when an untyped caller passes an async handler', async () => {
+        const unhandled: unknown[] = [];
+        const record = (reason: unknown): void => { unhandled.push(reason); };
+        const rejects = (async () => { throw new Error('handler rejected'); }) as unknown as () => Result<never, never>;
+        process.on('unhandledRejection', record);
+
+        try {
+            expect(() => err(new Error('failed')).matchErrorToResult().when(Error, rejects)).toThrow(MatchHandlerNotResultError);
+            await new Promise(resolve => setTimeout(resolve, 10));
+        } finally {
+            process.off('unhandledRejection', record);
+        }
+
+        expect(unhandled).toEqual([]);
+    });
+});

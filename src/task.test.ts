@@ -774,3 +774,154 @@ describe('task() yield protocol inside finally blocks (result-ts-46w)', () => {
         expect(log).toEqual(['outer finally']);
     });
 });
+
+describe('task() when a finally block completes the generator itself', () => {
+    it('returns the Ok of a later attempt when finally continues a retry loop', async () => {
+        let attempts = 0;
+
+        const result = await task(function* () {
+            while (true) {
+                attempts++;
+                try {
+                    return yield* attempts < 3 ? err('flaky') : ok(attempts);
+                } finally {
+                    if (attempts < 3) continue;
+                }
+            }
+        });
+
+        expect(attempts).toBe(3);
+        expect(result.unwrap()).toBe(3);
+    });
+
+    it('a Result returned from finally replaces the pending Err', async () => {
+        const withOk = await task(function* () {
+            try {
+                yield* err('failed');
+            } finally {
+                return ok('fallback');
+            }
+        });
+        const withErr = await task(async function* () {
+            try {
+                yield* err('failed');
+            } finally {
+                return err('cleanup failed');
+            }
+        });
+
+        expect(withOk.unwrap()).toBe('fallback');
+        expect(withErr.unwrapErr()).toBe('cleanup failed');
+    });
+
+    it('a retry loop without a value reports the success of a later attempt with ok()', async () => {
+        let attempts = 0;
+
+        const result = await task(function* () {
+            while (true) {
+                attempts++;
+                try {
+                    yield* attempts < 2 ? err('flaky') : ok();
+                    return ok();
+                } finally {
+                    if (attempts < 2) continue;
+                }
+            }
+        });
+
+        expect(result.isOk()).toBe(true);
+    });
+
+    it('a plain value returned from finally replaces the pending Err', async () => {
+        const result = await task(function* () {
+            try {
+                yield* err('failed');
+            } finally {
+                return 'fallback';
+            }
+        });
+
+        expect(result.unwrap()).toBe('fallback');
+    });
+
+    it('a return after a yield* inside finally replaces the pending Err', async () => {
+        const result = await task(function* () {
+            try {
+                yield* err('failed');
+            } finally {
+                const status = yield* ok('closed');
+                return status;
+            }
+        });
+
+        expect(result.unwrap()).toBe('closed');
+    });
+
+    it('passes the rejection of a promise returned from finally to onThrow', async () => {
+        const result = await task(
+            function* () {
+                try {
+                    yield* err('failed');
+                } finally {
+                    return Promise.reject(new Error('cleanup rejected'));
+                }
+            },
+            error => (error as Error).message
+        );
+
+        expect(result.unwrapErr()).toBe('cleanup rejected');
+    });
+
+    it('keeps the pending Err when finally returns without a value', async () => {
+        const result = await task(function* () {
+            try {
+                yield* err('failed');
+            } finally {
+                return;
+            }
+        });
+
+        expect(result.unwrapErr()).toBe('failed');
+    });
+
+    it('keeps the pending Err when a delegated iterator drops the return value', async () => {
+        let released = false;
+        // Iterator helpers such as `values().map()` answer return() this way.
+        const attempts: Generator<Result<number, string>, void, unknown> = {
+            next: () => ({ done: false, value: err('failed') }),
+            return: () => ({ done: true, value: undefined }),
+            throw: error => { throw error; },
+            [Symbol.iterator]() { return this; },
+        } as Generator<Result<number, string>, void, unknown>;
+
+        const result = await task(function* () {
+            try {
+                yield* attempts;
+            } finally {
+                released = yield* ok(true);
+            }
+        });
+
+        expect(result.unwrapErr()).toBe('failed');
+        expect(released).toBe(true);
+    });
+});
+
+describe('task() with a yielded promise', () => {
+    it('leaves no unhandled rejection when a promise is yielded without yield*', async () => {
+        const unhandled: unknown[] = [];
+        const record = (reason: unknown): void => { unhandled.push(reason); };
+        process.on('unhandledRejection', record);
+
+        try {
+            await expect(task(function* () {
+                yield Promise.reject(new Error('connection refused'));
+            })).rejects.toBeInstanceOf(TaskYieldNotResultError);
+            await new Promise(resolve => setTimeout(resolve, 10));
+        } finally {
+            process.off('unhandledRejection', record);
+        }
+
+        expect(unhandled).toEqual([]);
+    });
+});
