@@ -219,3 +219,15 @@ interface Signal<T> {
 declare function signal<T>(value: T): Signal<T>;
 export const okSignal: Signal<Result<number, string>> = signal(ok(1));
 export const errSignal: Signal<Result<number, string>> = signal(err('missing'));
+
+declare const payment: { card: Result<string, 'card-declined'> } | { iban: Result<string, 'iban-invalid'> };
+const sequencedPayment = sequenceRecord(payment);
+type SequenceRecordKeepsTheErrorsOfEveryRecordInAUnion = Expect<
+    Equal<typeof sequencedPayment, Result<{ card: string } | { iban: string }, 'card-declined' | 'iban-invalid'>>
+>;
+
+declare const detail: { kind: Result<string, 'kind'> } | { kind: Result<string, 'kind'>; extra: Result<number, 'extra'> };
+const sequencedDetail = sequenceRecord(detail);
+type SequenceRecordKeepsTheErrorOfAKeyThatOneRecordHolds = Expect<
+    Equal<typeof sequencedDetail, Result<{ kind: string } | { kind: string; extra: number }, 'kind' | 'extra'>>
+>;

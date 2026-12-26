@@ -6,13 +6,28 @@ import { isResult } from './isResult';
 
 type OkValueOf<R> = R extends Result<infer T, any> ? T : never;
 type ErrValueOf<R> = R extends Result<any, infer E> ? E : never;
+// `keyof` of a union holds only the keys that every member shares, so each
+// record of a union is read on its own.
+type RecordErrorOf<R> = R extends unknown ? ErrValueOf<R[keyof R]> : never;
+
+// `keyof R` also holds the getters of a class, which live on its prototype.
+function recordKeys(record: object): PropertyKey[] {
+    const keys = new Set(Reflect.ownKeys(record));
+    let prototype: object | null = Object.getPrototypeOf(record);
+    while (prototype !== null && prototype !== Object.prototype) {
+        for (const key of Reflect.ownKeys(prototype)) keys.add(key);
+        prototype = Object.getPrototypeOf(prototype);
+    }
+    return [...keys];
+}
 
 /**
  * Like `sequence`, but for Records/Objects.
  * Short-circuits on the first Err.
  *
- * A non-enumerable own property is an input only when it holds a `Result`, so a
- * hidden helper field of another type is ignored. An array does not compile,
+ * A non-enumerable own property and an inherited property, such as a getter of a
+ * class, are inputs only when they hold a `Result`. A helper field of another
+ * type is ignored there. An array does not compile,
  * unless a type such as `Record<number, Result<T, E>>` widens it first. An array
  * that arrives anyway throws, because its indices would sequence into an object.
  * Use `sequence` for a list. A key that holds `undefined` is left out, like a
@@ -27,9 +42,9 @@ export function sequenceRecord<
     const R extends { readonly [K in keyof R]: Result<any, any> } & { readonly length?: Result<any, any> }
 >(
     record: R
-): Result<{ -readonly [K in keyof R]: OkValueOf<R[K]> }, ErrValueOf<R[keyof R]>> {
+): Result<{ -readonly [K in keyof R]: OkValueOf<R[K]> }, RecordErrorOf<R>> {
     type Out = { -readonly [K in keyof R]: OkValueOf<R[K]> };
-    type E = ErrValueOf<R[keyof R]>;
+    type E = RecordErrorOf<R>;
 
     // An array reaches this point through JavaScript, `any`, a cast, or a type
     // that widens it, such as `Record<number, Result<T, E>>`. It would
@@ -40,11 +55,11 @@ export function sequenceRecord<
 
     const out: Partial<Out> = {};
 
-    // `Reflect.ownKeys` keeps the symbol keys, which the signature supports, and
-    // it also visits the non-enumerable properties. `keyof R` sees those too, so
-    // a hidden Result stays an input. A hidden value of another type is a helper
-    // field that the caller attached, and it is skipped instead of rejected.
-    for (const key of Reflect.ownKeys(record) as Array<keyof R>) {
+    // `recordKeys` keeps the symbol keys, which the signature supports, and it
+    // also visits the non-enumerable and the inherited properties. `keyof R` sees
+    // those too, so a hidden Result stays an input. A hidden value of another type
+    // is a helper field, and it is skipped instead of rejected.
+    for (const key of recordKeys(record) as Array<keyof R>) {
         const result = record[key];
 
         if (!isResult(result)) {

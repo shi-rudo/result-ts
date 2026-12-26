@@ -6,7 +6,7 @@ import { discardRejection } from '../discardRejection';
 export type Ctor<T> = abstract new (...args: any[]) => T;
 export type TypeGuard<E, A extends E> = (error: E) => error is A;
 type TaggedBy<K extends PropertyKey, V extends PropertyKey> = { readonly [P in K]: V };
-type Awaitable<T> = T | Promise<T>;
+type Awaitable<T> = T | PromiseLike<T>;
 type TagValue<E, K extends keyof E> = Extract<E[K], PropertyKey>;
 type IsAny<T> = 0 extends 1 & T ? true : false;
 type IsUnion<T, Member = T> = T extends unknown ? ([Member] extends [T] ? false : true) : never;
