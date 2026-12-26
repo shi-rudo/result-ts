@@ -1,4 +1,4 @@
-import { err, flatMap, flatMapAsync, map, mapAsync, mapErr, ok, type Ok, type Result } from '../index';
+import { err, flatMap, flatMapAsync, fold, map, mapAsync, mapErr, ok, type Err, type Ok, type Result } from '../index';
 
 type Equal<A, B> =
     (<T>() => T extends A ? 1 : 2) extends
@@ -43,3 +43,37 @@ const mappedAsync = parse(1).pipeAsync(
 type PipeAsyncAcceptsTheInferredReturnOfAFunction = Expect<
     Equal<typeof mappedAsync, Promise<Result<string, 'negative'>>>
 >;
+
+export function formatOr<T>(result: Result<T, string>, fallback: T, format: (value: T) => string): string {
+    return result.pipe(fold({ ok: value => value, err: () => fallback }), format);
+}
+
+export function loadThenFormat<T>(
+    result: Result<T, string>,
+    load: (value: T) => Promise<T>,
+    format: (value: T) => string
+): Promise<string> {
+    return result.pipeAsync(async source => load(source.unwrap()), format);
+}
+
+type CardOrIban = Result<'card', 'declined'> | Result<'iban', 'invalid'>;
+declare const payment: CardOrIban;
+declare function describePayment(payment: CardOrIban): string;
+declare function describePaymentLater(payment: CardOrIban): Promise<string>;
+const describedPayment = payment.pipe(describePayment);
+const describedPaymentLater = payment.pipeAsync(describePaymentLater, text => text.length);
+type PipeAcceptsAStepForTheExactUnion = [
+    Expect<Equal<typeof describedPayment, string>>,
+    Expect<Equal<typeof describedPaymentLater, Promise<number>>>,
+];
+
+declare const traced: (Ok<number, never> & { traceId: 'trace' }) | (Err<never, string> & { traceId: 'trace' });
+const traceId = traced.pipe(source => source.traceId);
+const mappedTraced = traced.pipe(map(value => value + 1));
+type PipeKeepsAnAddedProperty = [
+    Expect<Equal<typeof traceId, 'trace'>>,
+    Expect<Equal<typeof mappedTraced, Result<number, string>>>,
+];
+
+// @ts-expect-error The step reads a string, but the Result holds a number.
+ok(1).pipe(map((value: string) => value));
