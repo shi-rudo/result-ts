@@ -22,8 +22,6 @@ pnpm add @shirudo/result
 yarn add @shirudo/result
 ```
 
-The type declarations require TypeScript 5.4 or later.
-
 ## Quick Start
 
 ```ts

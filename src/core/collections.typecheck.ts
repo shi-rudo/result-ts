@@ -211,3 +211,11 @@ const collectedFirstOkParallelAsyncInline = collectFirstOkParallelAsync([() => o
 type CollectFirstOkParallelAsyncKeepsTheValueOfAnInlineOk = Expect<
     Equal<typeof collectedFirstOkParallelAsyncInline, Promise<Result<number, unknown[]>>>
 >;
+
+interface Signal<T> {
+    get: () => T;
+    set: (value: T) => void;
+}
+declare function signal<T>(value: T): Signal<T>;
+export const okSignal: Signal<Result<number, string>> = signal(ok(1));
+export const errSignal: Signal<Result<number, string>> = signal(err('missing'));
