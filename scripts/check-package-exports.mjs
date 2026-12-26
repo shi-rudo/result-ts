@@ -1,4 +1,4 @@
-import { mkdtemp, mkdir, rm, symlink, writeFile } from 'node:fs/promises';
+import { mkdtemp, readdir, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { execFile } from 'node:child_process';
@@ -26,9 +26,17 @@ async function run(command, args, options = {}) {
 }
 
 try {
-    const scopedDir = join(tempDir, 'node_modules', '@shirudo');
-    await mkdir(scopedDir, { recursive: true });
-    await symlink(repoRoot, join(scopedDir, 'result'), 'dir');
+    // A link to the repository would also resolve a file that `files` in
+    // package.json leaves out of the package. `npm publish --dry-run` passes its
+    // dry run on to every npm command below it, and npm would then write nothing.
+    await run('npm', ['pack', repoRoot, '--ignore-scripts', '--dry-run=false']);
+    const tarball = (await readdir(tempDir)).find(name => name.endsWith('.tgz'));
+    if (tarball === undefined) throw new Error('npm pack wrote no tarball');
+
+    await writeFile(join(tempDir, 'package.json'), JSON.stringify({ private: true }));
+    await run('npm', [
+        'install', `./${tarball}`, '--offline', '--ignore-scripts', '--no-audit', '--no-fund', '--dry-run=false',
+    ]);
 
     await run('node', ['--input-type=module', '-e', `
         import { Result } from '@shirudo/result';
