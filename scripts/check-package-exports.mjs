@@ -143,6 +143,58 @@ try {
 
     await run('node', [join(repoRoot, 'node_modules/typescript/bin/tsc'), '-p', 'tsconfig.node16.json']);
 
+    // A Result crosses the module formats when an ESM app calls a CommonJS
+    // package that returns one, or the reverse. Both formats must therefore
+    // name the same class declarations.
+    const resultProducer = `
+        import { ok, type Result } from '@shirudo/result';
+
+        export function findCount(): Result<number, 'missing'> {
+            return ok(1);
+        }
+    `;
+    await writeFile(join(tempDir, 'commonjs-producer.cts'), resultProducer);
+    await writeFile(join(tempDir, 'esm-producer.mts'), resultProducer);
+    await writeFile(join(tempDir, 'esm-app.mts'), `
+        import { unwrapOr, type Result } from '@shirudo/result';
+        import { InvalidResultStateError } from '@shirudo/result/errors';
+        import { map } from '@shirudo/result/operators';
+        import { sequence } from '@shirudo/result/collections';
+        import { findCount } from './commonjs-producer.cjs';
+
+        export const assigned: Result<number, 'missing'> = findCount();
+        export const mapped: Result<string, 'missing'> = findCount().pipe(map(count => count.toFixed(1)));
+        export const unwrapped: number = unwrapOr(findCount(), 0);
+        export const sequenced: Result<[number], 'missing'> = sequence([findCount()]);
+        export const error = new InvalidResultStateError('esm-app');
+    `);
+    // TypeScript lets a CommonJS file import an ES module only as a type under Node16.
+    await writeFile(join(tempDir, 'commonjs-app.cts'), `
+        import { unwrapOr, type Result } from '@shirudo/result';
+        import type { findCount } from './esm-producer.mjs' with { 'resolution-mode': 'import' };
+
+        declare const count: ReturnType<typeof findCount>;
+        export const assigned: Result<number, 'missing'> = count;
+        export const unwrapped: number = unwrapOr(count, 0);
+    `);
+
+    for (const [module, moduleResolution] of [['Node16', 'Node16'], ['NodeNext', 'NodeNext'], ['Preserve', 'Bundler']]) {
+        const config = `tsconfig.mixed-${module.toLowerCase()}.json`;
+        await writeFile(join(tempDir, config), JSON.stringify({
+            compilerOptions: {
+                strict: true,
+                target: 'ES2022',
+                module,
+                moduleResolution,
+                skipLibCheck: false,
+                noEmit: true,
+            },
+            include: ['commonjs-producer.cts', 'esm-producer.mts', 'esm-app.mts', 'commonjs-app.cts'],
+        }, null, 2));
+
+        await run('node', [join(repoRoot, 'node_modules/typescript/bin/tsc'), '-p', config]);
+    }
+
     // The declarations of both builds must not need a lib newer than the one of a consumer
     // that checks them, such as a global type from ES2022.
     await writeFile(join(tempDir, 'tsconfig.es2020.json'), JSON.stringify({
