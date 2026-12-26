@@ -229,13 +229,17 @@ export class Err<T = never, E = never> extends ResultBase {
     }
 }
 
+// The argument gives no inference for the type of the other state. Without
+// `NoInfer`, TypeScript takes it from the contextual type, and inside a call
+// such as `sequence([ok(1)])` that is the constraint `Result<any, any>`, so the
+// call returned `any` in place of the default `never`.
 export function ok(): Result<void, never>;
-export function ok<T, E = never>(value: T): Result<T, E>;
+export function ok<T, E = never>(value: T): Result<T, NoInfer<E>>;
 export function ok<T, E = never>(value?: T): Result<T, E> {
     return new Ok<T, E>(value as T);
 }
 
-export function err<E, T = never>(error: E): Result<T, E> {
+export function err<E, T = never>(error: E): Result<NoInfer<T>, E> {
     return new Err<T, E>(error);
 }
 
