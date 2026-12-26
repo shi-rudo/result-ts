@@ -1,6 +1,7 @@
 import type { Result } from './result';
 import { InvalidResultStateError, MatchHandlerNotResultError, MatchOnOkError, MatchTagMissingHandlerError } from '../errors';
 import { isResult } from './isResult';
+import { discardRejection } from '../discardRejection';
 
 export type Ctor<T> = abstract new (...args: any[]) => T;
 export type TypeGuard<E, A extends E> = (error: E) => error is A;
@@ -205,6 +206,7 @@ type ErrOfResult<R> = R extends Result<any, infer E> ? E : never;
 
 const expectResultReturn = (value: unknown, handlerName: string): Result<any, any> => {
     if (isResult(value)) return value;
+    discardRejection(value);
     throw new MatchHandlerNotResultError(handlerName, value);
 };
 
