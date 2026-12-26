@@ -121,4 +121,43 @@ describe('sequenceRecord', () => {
         expect(withB.unwrap()).toEqual({ a: 1, b: 2 });
         expect(withoutB.unwrap()).toEqual({ a: 1 });
     });
+
+    it('sequences a getter that a class declares', () => {
+        class Form {
+            readonly #name: string;
+            constructor(name: string) { this.#name = name; }
+            get name(): Result<string, 'name missing'> {
+                return this.#name === '' ? Result.err('name missing' as const) : ok(this.#name);
+            }
+        }
+        class AgeForm extends Form {
+            age: Result<number, 'age missing'> = ok(30);
+        }
+
+        expect(sequenceRecord(new AgeForm('Ada')).unwrap()).toEqual({ name: 'Ada', age: 30 });
+        expect(sequenceRecord(new AgeForm('')).unwrapErr()).toBe('name missing');
+    });
+
+    it('ignores an inherited property that holds no Result', () => {
+        const record = Object.assign(Object.create({ label: 'defaults' }) as object, { a: ok(1) });
+
+        expect(sequenceRecord(record).unwrap()).toEqual({ a: 1 });
+    });
+
+    it('does not read a Result from a polluted Object.prototype', () => {
+        Object.defineProperty(Object.prototype, 'injected', { value: Result.err('injected'), configurable: true });
+
+        try {
+            expect(sequenceRecord({ a: ok(1) }).unwrap()).toEqual({ a: 1 });
+        } finally {
+            Reflect.deleteProperty(Object.prototype, 'injected');
+        }
+    });
+
+    it('an own key that holds undefined hides an inherited Result', () => {
+        const defaults: { a?: Result<number, string> } = { a: Result.err('inherited') };
+        const record = Object.create(defaults, { a: { value: undefined, enumerable: true } }) as typeof defaults;
+
+        expect(sequenceRecord(record).unwrap()).toEqual({});
+    });
 });
