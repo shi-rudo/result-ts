@@ -1,4 +1,4 @@
-import type { Result } from './result';
+import type { AnyResult, OkValueOf } from './resultMembers';
 import { ExpectOkError, InvalidResultStateError } from '../errors';
 
 /**
@@ -8,7 +8,7 @@ import { ExpectOkError, InvalidResultStateError } from '../errors';
  * The standalone form of `.expect()`. The name `expect` would clash with the
  * global `expect` of test runners.
  */
-export function expectOk<T, E>(result: Result<T, E>, message: string): T {
+export function expectOk<R extends AnyResult>(result: R, message: string): OkValueOf<R> {
     if (result.isOk()) {
         return result.value;
     }

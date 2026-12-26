@@ -373,7 +373,7 @@ Version 2 removes these APIs. Replace each call in code written against 1.x as f
 - `all` / `Result.all`: use `sequence` / `Result.sequence`.
 - `gen`: use `task`.
 - `tryFn`: use `Result.try`. It reads a second argument, so write `fns.map(fn => Result.try(fn))`, not `fns.map(Result.try)`.
-- `and` / `or` / `orElse` with three explicit type arguments: remove them, or pass four.
+- Explicit type arguments on a function that reads a Result, such as `isOk<User, AppError>(result)`: remove them.
 - `Result.is`: use `isResult`.
 - `ResultType<T, E>`: use `SerializedResult<T, E>`.
 

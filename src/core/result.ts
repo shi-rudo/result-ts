@@ -2,6 +2,7 @@ import { Pipeable } from './pipeable';
 import { AsyncErrorMatchBuilder, AsyncErrorToResultMatchBuilder, ErrorMatchBuilder, ErrorToResultMatchBuilder } from './matcher';
 import { describeErrorMessage } from '../describeValue';
 import { RESULT_BRAND } from './brand';
+import type { AnyResult, ErrMemberOf, ErrValueOf, OkMemberOf, OkValueOf } from './resultMembers';
 import { sequence } from './sequence';
 import { combine } from './zip';
 import {
@@ -44,67 +45,80 @@ abstract class ResultBase extends Pipeable {
     abstract readonly _tag: 'Ok' | 'Err';
 
     // Basic helpers for internal access in operators
-    isOk<T, E>(this: Result<T, E>): this is Ok<T, E> {
+    isOk<R extends AnyResult>(this: R): this is OkMemberOf<R>;
+    isOk(this: AnyResult): boolean {
         if (this._tag === 'Ok') return true;
         if (this._tag === 'Err') return false;
         throw new InvalidResultStateError('Result.isOk');
     }
 
-    isErr<T, E>(this: Result<T, E>): this is Err<T, E> {
+    isErr<R extends AnyResult>(this: R): this is ErrMemberOf<R>;
+    isErr(this: AnyResult): boolean {
         if (this._tag === 'Err') return true;
         if (this._tag === 'Ok') return false;
         throw new InvalidResultStateError('Result.isErr');
     }
 
+    unwrapOr<T, E>(this: Result<T, E>, defaultValue: T): T;
+    unwrapOr<R extends AnyResult>(this: R, defaultValue: OkValueOf<R>): OkValueOf<R>;
     unwrapOr<T, E>(this: Result<T, E>, defaultValue: T): T {
         if (this._tag === 'Ok') return this.value;
         if (this._tag === 'Err') return defaultValue;
         throw new InvalidResultStateError('Result.unwrapOr');
     }
 
-    unwrap<T, E>(this: Result<T, E>): T {
+    unwrap<R extends AnyResult>(this: R): OkValueOf<R>;
+    unwrap(this: AnyResult): unknown {
         if (this._tag === 'Ok') return this.value;
         if (this._tag === 'Err') throw new UnwrapOnErrError(this.error);
         throw new InvalidResultStateError('Result.unwrap');
     }
 
-    unwrapErr<T, E>(this: Result<T, E>): E {
+    unwrapErr<R extends AnyResult>(this: R): ErrValueOf<R>;
+    unwrapErr(this: AnyResult): unknown {
         if (this._tag === 'Err') return this.error;
         if (this._tag === 'Ok') throw new UnwrapErrOnOkError(this.value);
         throw new InvalidResultStateError('Result.unwrapErr');
     }
 
+    unwrapOrElse<T, E>(this: Result<T, E>, fn: (error: E) => T): T;
+    unwrapOrElse<R extends AnyResult>(this: R, fn: (error: ErrValueOf<R>) => OkValueOf<R>): OkValueOf<R>;
     unwrapOrElse<T, E>(this: Result<T, E>, fn: (error: E) => T): T {
         if (this._tag === 'Ok') return this.value;
         if (this._tag === 'Err') return fn(this.error);
         throw new InvalidResultStateError('Result.unwrapOrElse');
     }
 
-    unwrapOrThrow<T, E>(this: Result<T, E>): T {
+    unwrapOrThrow<R extends AnyResult>(this: R): OkValueOf<R>;
+    unwrapOrThrow(this: AnyResult): unknown {
         if (this._tag === 'Ok') return this.value;
         if (this._tag === 'Err') throw this.error;
         throw new InvalidResultStateError('Result.unwrapOrThrow');
     }
 
-    expect<T, E>(this: Result<T, E>, message: string): T {
+    expect<R extends AnyResult>(this: R, message: string): OkValueOf<R>;
+    expect(this: AnyResult, message: string): unknown {
         if (this._tag === 'Ok') return this.value;
         if (this._tag === 'Err') throw new ExpectOkError(message, this.error);
         throw new InvalidResultStateError('Result.expect');
     }
 
-    expectErr<T, E>(this: Result<T, E>, message: string): E {
+    expectErr<R extends AnyResult>(this: R, message: string): ErrValueOf<R>;
+    expectErr(this: AnyResult, message: string): unknown {
         if (this._tag === 'Err') return this.error;
         if (this._tag === 'Ok') throw new ExpectErrError(message, this.value);
         throw new InvalidResultStateError('Result.expectErr');
     }
 
-    toPromise<T, E>(this: Result<T, E>): Promise<T> {
+    toPromise<R extends AnyResult>(this: R): Promise<OkValueOf<R>>;
+    toPromise(this: AnyResult): Promise<unknown> {
         if (this._tag === 'Ok') return Promise.resolve(this.value);
         if (this._tag === 'Err') return Promise.reject(this.error);
         throw new InvalidResultStateError('Result.toPromise');
     }
 
-    toNullable<T, E>(this: Result<T, E>): T | null {
+    toNullable<R extends AnyResult>(this: R): OkValueOf<R> | null;
+    toNullable(this: AnyResult): unknown {
         if (this._tag === 'Ok') return this.value;
         if (this._tag === 'Err') return null;
         throw new InvalidResultStateError('Result.toNullable');
@@ -113,7 +127,8 @@ abstract class ResultBase extends Pipeable {
     /**
      * Folds the Result into a single value by applying one of two functions.
      */
-    fold<T, E, R1, R2 = R1>(this: Result<T, E>, onOk: (value: T) => R1, onErr: (error: E) => R2): R1 | R2 {
+    fold<R extends AnyResult, R1, R2 = R1>(this: R, onOk: (value: OkValueOf<R>) => R1, onErr: (error: ErrValueOf<R>) => R2): R1 | R2;
+    fold(this: AnyResult, onOk: (value: unknown) => unknown, onErr: (error: unknown) => unknown): unknown {
         if (this._tag === 'Ok') return onOk(this.value);
         if (this._tag === 'Err') return onErr(this.error);
         throw new InvalidResultStateError('Result.fold');
@@ -138,13 +153,15 @@ abstract class ResultBase extends Pipeable {
      * `MatchOnOkError`, so narrow the Result first, for example inside
      * `if (result.isErr()) { ... }`.
      */
-    matchError<T, E>(this: Result<T, E>): ErrorMatchBuilder<E, never> {
+    matchError<R extends AnyResult>(this: R): ErrorMatchBuilder<ErrValueOf<R>, never>;
+    matchError(this: AnyResult): ErrorMatchBuilder<any, never> {
         if (this._tag === 'Err') return new ErrorMatchBuilder(this.error);
         if (this._tag === 'Ok') throw new MatchOnOkError('matchError');
         throw new InvalidResultStateError('Result.matchError');
     }
 
-    matchErrorAsync<T, E>(this: Result<T, E>): AsyncErrorMatchBuilder<E, never> {
+    matchErrorAsync<R extends AnyResult>(this: R): AsyncErrorMatchBuilder<ErrValueOf<R>, never>;
+    matchErrorAsync(this: AnyResult): AsyncErrorMatchBuilder<any, never> {
         if (this._tag === 'Err') return new AsyncErrorMatchBuilder(this.error);
         if (this._tag === 'Ok') throw new MatchOnOkError('matchErrorAsync');
         throw new InvalidResultStateError('Result.matchErrorAsync');
@@ -155,11 +172,11 @@ abstract class ResultBase extends Pipeable {
      * - Handlers must return a `Result`
      * - use `ok(...)` for recovery and `err(...)` for mapped errors
      */
-    matchErrorToResult<T, E>(this: Result<T, E>): ErrorToResultMatchBuilder<T, E, never, never> {
+    matchErrorToResult<R extends AnyResult>(this: R): ErrorToResultMatchBuilder<OkValueOf<R>, ErrValueOf<R>, never, never> {
         return ErrorToResultMatchBuilder.fromResult(this);
     }
 
-    matchErrorToResultAsync<T, E>(this: Result<T, E>): AsyncErrorToResultMatchBuilder<T, E, never, never> {
+    matchErrorToResultAsync<R extends AnyResult>(this: R): AsyncErrorToResultMatchBuilder<OkValueOf<R>, ErrValueOf<R>, never, never> {
         return AsyncErrorToResultMatchBuilder.fromResult(this);
     }
 
@@ -179,7 +196,8 @@ abstract class ResultBase extends Pipeable {
      * To rebuild a Result on the other side, validate the payload with your
      * schema tool, then call `fromSerialized()`.
      */
-    toSerialized<T, E>(this: Result<T, E>): SerializedResult<T, E> {
+    toSerialized<R extends AnyResult>(this: R): SerializedResult<OkValueOf<R>, ErrValueOf<R>>;
+    toSerialized(this: AnyResult): SerializedResult<unknown, unknown> {
         if (this._tag === 'Ok') return { _tag: 'Ok', value: this.value };
         if (this._tag === 'Err') return { _tag: 'Err', error: this.error };
         throw new InvalidResultStateError('Result.toSerialized');
@@ -189,7 +207,8 @@ abstract class ResultBase extends Pipeable {
      * Serializes the Result into a user-friendly format.
      * Converts Errors to readable strings.
      */
-    toUserFriendly<T, E>(this: Result<T, E>): { isSuccess: boolean; data?: T; error?: string } {
+    toUserFriendly<R extends AnyResult>(this: R): { isSuccess: boolean; data?: OkValueOf<R>; error?: string };
+    toUserFriendly(this: AnyResult): { isSuccess: boolean; data?: unknown; error?: string } {
         if (this._tag === 'Ok') return { isSuccess: true, data: this.value };
         if (this._tag !== 'Err') throw new InvalidResultStateError('Result.toUserFriendly');
 

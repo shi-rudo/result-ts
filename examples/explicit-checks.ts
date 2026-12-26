@@ -78,7 +78,7 @@ async function checkUserStatus(id: string): Promise<Result<string, DomainError>>
     }
 
     // Using the utils function isOk (pure function alternative)
-    if (isOk<User, DomainError>(userRes)) {
+    if (isOk(userRes)) {
         return Result.ok('user exists');
     }
 
