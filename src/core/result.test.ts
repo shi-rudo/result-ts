@@ -71,6 +71,11 @@ describe('Result class', () => {
                 )).resolves.toEqual(err('mapped: boom'));
             });
 
+            it('catches an exception that a synchronous callback of Result.tryAsync throws', async () => {
+                await expect(Result.tryAsync(() => 42)).resolves.toEqual(ok(42));
+                await expect(Result.tryAsync((): number => { throw 'boom'; })).resolves.toEqual(err('boom'));
+            });
+
             it('preserves rejected values when Result.tryAsync has no mapper', async () => {
                 const original = new Error('boom');
 
@@ -298,8 +303,8 @@ describe('Result class', () => {
 
         describe('matchError', () => {
             it('throws for malformed Result state', () => {
-                const malformed = { _tag: 'Invalid' } as unknown as Result<number, string>;
-                const source = ok<number, string>(0);
+                const malformed = { _tag: 'Invalid' } as unknown as Result<never, string>;
+                const source = err('error');
 
                 expect(() => source.matchError.call(malformed)).toThrow(InvalidResultStateError);
                 expect(() => source.matchErrorAsync.call(malformed)).toThrow(InvalidResultStateError);
@@ -534,49 +539,6 @@ describe('Result class', () => {
             const malformed = { _tag: 'Invalid', value: undefined, error: undefined } as unknown as Result<number, string>;
 
             expect(() => ok<number, string>(0).toSerialized.call(malformed)).toThrow(InvalidResultStateError);
-        });
-    });
-
-    describe('toUserFriendly', () => {
-        it('serializes Ok Result to user-friendly format', () => {
-            const result = ok(42);
-            expect(result.toUserFriendly()).toEqual({ isSuccess: true, data: 42 });
-        });
-
-        it('converts string errors to user-friendly format', () => {
-            const result = err('error message');
-            expect(result.toUserFriendly()).toEqual({ isSuccess: false, error: 'error message' });
-        });
-
-        it('extracts message from Error objects for user-friendly format', () => {
-            const error = new Error('error message');
-            const result = err(error);
-            expect(result.toUserFriendly()).toEqual({ isSuccess: false, error: 'error message' });
-        });
-
-        it('converts non-string message properties to strings', () => {
-            const result = err({ message: 404 });
-            expect(result.toUserFriendly()).toEqual({ isSuccess: false, error: '404' });
-        });
-
-        it('converts any error types to strings for user-friendly format', () => {
-            const result = err(404);
-            expect(result.toUserFriendly()).toEqual({ isSuccess: false, error: '404' });
-        });
-
-        it('throws for malformed Result state', () => {
-            const malformed = { _tag: 'Invalid', value: undefined, error: undefined } as unknown as Result<number, string>;
-
-            expect(() => ok<number, string>(0).toUserFriendly.call(malformed)).toThrow(InvalidResultStateError);
-        });
-
-        it('is perfect for APIs and user interfaces', () => {
-            const result = ok({ user: 'alice', balance: 100 });
-            const userFriendly = result.toUserFriendly();
-            expect(userFriendly).toEqual({
-                isSuccess: true,
-                data: { user: 'alice', balance: 100 }
-            });
         });
     });
 });

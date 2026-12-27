@@ -3,9 +3,12 @@ import {
     filterAsync,
     flatMapAsync,
     foldAsync,
+    fromPromise,
     mapAsync,
     mapErrAsync,
-    type Result,
+    orElseAsync,
+    recoverElseAsync,
+    Result,
     tapAsync,
     tryCatchAsync,
     tryMapAsync,
@@ -41,7 +44,7 @@ type TapAsyncAcceptsSynchronousObservers = Expect<Equal<typeof tapped, Promise<R
 const filtered = source.pipeAsync(filterAsync(value => value > 0, () => 'parse' as const));
 type FilterAsyncAcceptsASynchronousPredicateAndErrorFactory = Expect<Equal<typeof filtered, Promise<Result<number, 'parse'>>>>;
 
-const folded = source.pipeAsync(foldAsync({ ok: value => value * 2, err: async () => 0 }));
+const folded = source.pipeAsync(foldAsync(value => value * 2, async () => 0));
 type FoldAsyncAcceptsSynchronousAndAsynchronousHandlers = Expect<Equal<typeof folded, Promise<number>>>;
 
 const caught = source.pipeAsync(tryCatchAsync(() => JSON.parse('{}') as unknown, () => 'json' as const));
@@ -49,6 +52,21 @@ type TryCatchAsyncAcceptsASynchronousFunction = Expect<Equal<typeof caught, Prom
 
 const triedMap = source.pipeAsync(tryMapAsync(value => value.toFixed(2), () => 'format' as const));
 type TryMapAsyncAcceptsASynchronousProjection = Expect<Equal<typeof triedMap, Promise<Result<string, 'parse' | 'format'>>>>;
+
+const fallbacks = {
+    orElse: source.pipeAsync(orElseAsync(async error => (error === 'parse' ? parse(0) : parseLater(1)))),
+    orElseSynchronous: source.pipeAsync(orElseAsync(() => parse(0))),
+    orElseDataFirst: orElseAsync(source, () => parseLater(0)),
+    recoverElse: source.pipeAsync(recoverElseAsync(async error => error)),
+    recoverElseSynchronous: source.pipeAsync(recoverElseAsync(() => null)),
+};
+type TheAsyncFallbacksUnwrapTheirCallback = Expect<Equal<typeof fallbacks, {
+    orElse: Promise<Result<number | string, 'range'>>;
+    orElseSynchronous: Promise<Result<number | string, 'range'>>;
+    orElseDataFirst: Promise<Result<number | string, 'range'>>;
+    recoverElse: Promise<Result<number | 'parse', never>>;
+    recoverElseSynchronous: Promise<Result<number | null, never>>;
+}>>;
 
 // A lazy query of a database library is often a `PromiseLike` without `catch` and `finally`.
 declare class Rows implements PromiseLike<string[]> {
@@ -67,8 +85,10 @@ const thenables = {
     mapErrAsync: source.pipeAsync(mapErrAsync(query)),
     tryMapAsync: source.pipeAsync(tryMapAsync(query, () => 'query' as const)),
     tryCatchAsync: source.pipeAsync(tryCatchAsync(query, () => 'query' as const)),
-    foldAsync: source.pipeAsync(foldAsync({ ok: query, err: query })),
+    foldAsync: source.pipeAsync(foldAsync(query, query)),
     flatMapAsync: source.pipeAsync(flatMapAsync(queryResult)),
+    orElseAsync: source.pipeAsync(orElseAsync(queryResult)),
+    recoverElseAsync: source.pipeAsync(recoverElseAsync(query)),
     eitherBranch: source.pipeAsync(mapAsync(async () => (condition ? query() : 'cached' as const))),
     thunk: collectFirstOkAsync([queryResult]),
 };
@@ -79,9 +99,37 @@ type AsyncCallbacksUnwrapAThenable = Expect<Equal<typeof thenables, {
     tryCatchAsync: Promise<Result<string[], 'parse' | 'query'>>;
     foldAsync: Promise<string[]>;
     flatMapAsync: Promise<Result<string, 'parse' | 'range'>>;
+    orElseAsync: Promise<Result<number | string, 'range'>>;
+    recoverElseAsync: Promise<Result<number | string[], never>>;
     eitherBranch: Promise<Result<string[] | 'cached', 'parse'>>;
     thunk: Promise<Result<string, unknown[]>>;
 }>>;
+
+const converted = {
+    fromPromise: fromPromise(query()),
+    fromPromiseMapped: Result.fromPromise(query(), () => 'query' as const),
+    tryAsync: Result.tryAsync(query),
+    tryAsyncMapped: Result.tryAsync(query, () => 'query' as const),
+    tryAsyncSynchronous: Result.tryAsync(() => 1),
+    tryAsyncEitherBranch: Result.tryAsync(() => (condition ? query() : null)),
+    tryAsyncThrows: Result.tryAsync(async () => { throw new Error('boom'); }),
+};
+type TheConversionsUnwrapAThenable = Expect<Equal<typeof converted, {
+    fromPromise: Promise<Result<string[], unknown>>;
+    fromPromiseMapped: Promise<Result<string[], 'query'>>;
+    tryAsync: Promise<Result<string[], unknown>>;
+    tryAsyncMapped: Promise<Result<string[], 'query'>>;
+    tryAsyncSynchronous: Promise<Result<number, unknown>>;
+    tryAsyncEitherBranch: Promise<Result<string[] | null, unknown>>;
+    tryAsyncThrows: Promise<Result<never, unknown>>;
+}>>;
+
+// @ts-expect-error a plain value is no promise, use `ok(value)`.
+fromPromise(1);
+
+export function convertLater<T>(load: () => Promise<T>): Promise<Result<T, unknown>> {
+    return Result.tryAsync(load);
+}
 
 declare const failed: Result<number, Error>;
 if (!failed.isErr()) throw new Error('expected Err');

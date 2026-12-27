@@ -41,6 +41,12 @@ describe('filter', () => {
         }
     });
 
+    it('passes the rejected value to the error function', () => {
+        const filtered = ok(30).pipe(filter((v) => v > 40, (v) => `${v} is too small`));
+
+        expect(filtered).toEqual(err('30 is too small'));
+    });
+
     it('works in pipe chains', () => {
         const result = ok(50).pipe(
             filter((v) => v > 40, () => 'too small'),

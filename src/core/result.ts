@@ -1,8 +1,7 @@
-import { Pipeable } from './pipeable';
+import { Pipeable, type Awaitable } from './pipeable';
 import { AsyncErrorMatchBuilder, AsyncErrorToResultMatchBuilder, ErrorMatchBuilder, ErrorToResultMatchBuilder } from './matcher';
-import { describeErrorMessage } from '../describeValue';
 import { RESULT_BRAND } from './brand';
-import type { AnyResult, ErrMemberOf, ErrValueOf, OkMemberOf, OkValueOf } from './resultMembers';
+import type { AnyResult, ErrMemberOf, ErrOnlyResult, ErrValueOf, OkMemberOf, OkValueOf } from './resultMembers';
 import { sequence } from './sequence';
 import { combine } from './zip';
 import {
@@ -16,10 +15,7 @@ import {
 
 // --- 1. Helper Types ---
 
-// An operator is a function that takes a Result and returns something else.
-export type OperatorFunction<T, E, R> = (input: Result<T, E>) => R;
-export type { Awaitable } from './pipeable';
-export type AsyncOperatorFunction<T, E, R> = (input: Result<T, E>) => Promise<R>;
+export type { Awaitable };
 
 // --- 2. Result Types ---
 
@@ -149,18 +145,18 @@ abstract class ResultBase extends Pipeable {
      * Starts an Err-only matcher: a `.when(...)` chain over the error value,
      * which returns an {@link ErrorMatchBuilder}.
      *
-     * To handle both states, use `fold`. On an `Ok` this method throws
-     * `MatchOnOkError`, so narrow the Result first, for example inside
-     * `if (result.isErr()) { ... }`.
+     * To handle both states, use `fold`. The call compiles only on a Result that
+     * cannot be an `Ok`, for example inside `if (result.isErr()) { ... }`. An `Ok`
+     * from an untyped caller throws `MatchOnOkError`.
      */
-    matchError<R extends AnyResult>(this: R): ErrorMatchBuilder<ErrValueOf<R>, never>;
+    matchError<R extends ErrOnlyResult>(this: R): ErrorMatchBuilder<ErrValueOf<R>, never>;
     matchError(this: AnyResult): ErrorMatchBuilder<any, never> {
         if (this._tag === 'Err') return new ErrorMatchBuilder(this.error);
         if (this._tag === 'Ok') throw new MatchOnOkError('matchError');
         throw new InvalidResultStateError('Result.matchError');
     }
 
-    matchErrorAsync<R extends AnyResult>(this: R): AsyncErrorMatchBuilder<ErrValueOf<R>, never>;
+    matchErrorAsync<R extends ErrOnlyResult>(this: R): AsyncErrorMatchBuilder<ErrValueOf<R>, never>;
     matchErrorAsync(this: AnyResult): AsyncErrorMatchBuilder<any, never> {
         if (this._tag === 'Err') return new AsyncErrorMatchBuilder(this.error);
         if (this._tag === 'Ok') throw new MatchOnOkError('matchErrorAsync');
@@ -201,18 +197,6 @@ abstract class ResultBase extends Pipeable {
         if (this._tag === 'Ok') return { _tag: 'Ok', value: this.value };
         if (this._tag === 'Err') return { _tag: 'Err', error: this.error };
         throw new InvalidResultStateError('Result.toSerialized');
-    }
-
-    /**
-     * Serializes the Result into a user-friendly format.
-     * Converts Errors to readable strings.
-     */
-    toUserFriendly<R extends AnyResult>(this: R): { isSuccess: boolean; data?: OkValueOf<R>; error?: string };
-    toUserFriendly(this: AnyResult): { isSuccess: boolean; data?: unknown; error?: string } {
-        if (this._tag === 'Ok') return { isSuccess: true, data: this.value };
-        if (this._tag !== 'Err') throw new InvalidResultStateError('Result.toUserFriendly');
-
-        return { isSuccess: false, error: describeErrorMessage(this.error) };
     }
 }
 
@@ -279,9 +263,9 @@ export function fromNullable<T, E>(value: T, error: E): Result<NonNullable<T>, E
     return ok<NonNullable<T>, E>(value as NonNullable<T>);
 }
 
-export function fromPromise<T>(promise: Promise<T>): Promise<Result<T, unknown>>;
-export function fromPromise<T, E>(promise: Promise<T>, errorMapper: (error: unknown) => E): Promise<Result<T, E>>;
-export async function fromPromise<T, E>(promise: Promise<T>, errorMapper?: (error: unknown) => E): Promise<Result<T, E>> {
+export function fromPromise<T>(promise: PromiseLike<T>): Promise<Result<T, unknown>>;
+export function fromPromise<T, E>(promise: PromiseLike<T>, errorMapper: (error: unknown) => E): Promise<Result<T, E>>;
+export async function fromPromise<T, E>(promise: PromiseLike<T>, errorMapper?: (error: unknown) => E): Promise<Result<T, E>> {
     try {
         const value = await promise;
         return ok(value);
@@ -310,9 +294,9 @@ export function fromThrowable<const Args extends readonly unknown[], T, E>(
     };
 }
 
-export async function tryAsync<T>(fn: () => Promise<T>): Promise<Result<T, unknown>>;
-export async function tryAsync<T, E>(fn: () => Promise<T>, errorMapper: (error: unknown) => E): Promise<Result<T, E>>;
-export async function tryAsync<T, E>(fn: () => Promise<T>, errorMapper?: (error: unknown) => E): Promise<Result<T, E>> {
+export async function tryAsync<T>(fn: () => Awaitable<T>): Promise<Result<T, unknown>>;
+export async function tryAsync<T, E>(fn: () => Awaitable<T>, errorMapper: (error: unknown) => E): Promise<Result<T, E>>;
+export async function tryAsync<T, E>(fn: () => Awaitable<T>, errorMapper?: (error: unknown) => E): Promise<Result<T, E>> {
     try {
         return ok<T, E>(await fn());
     } catch (error) {

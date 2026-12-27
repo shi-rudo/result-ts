@@ -6,7 +6,7 @@ Two calling conventions exist, and mixing them up is the most common mistake:
 
 - **Curried operators** (from `@shirudo/result/operators`) take their configuration and return a function `Result => ...`. Use them inside `.pipe(...)` / `.pipeAsync(...)`: `map`, `mapErr`, `mapBoth`, `flatMap`, `tap`, `filter`, `fold`, `recover`, `recoverElse`, `tryCatch`, `tryMap`, and their `...Async` variants.
 - **Data-first utilities** take the `Result` as their first argument and are called directly, never inside a pipe: `unwrap`, `unwrapOr`, `unwrapOrElse`, `unwrapOrThrow`, `unwrapErr`, `expectOk`, `expectErr`, `contains`, `containsErr`, `isOk`, `isErr`, `toNullable`, `toPromise`, and all collection helpers.
-- **Combinators** work both ways: `and`, `or`, `orElse`, `zip` and `combine` take the `Result` first, or return a function for `.pipe(...)` when you leave it out. `swap` and `flatten` go into a pipe without a call.
+- **Combinators** work both ways: `and`, `or`, `orElse`, `orElseAsync`, `zip` and `combine` take the `Result` first, or return a function for `.pipe(...)` when you leave it out. `swap` and `flatten` go into a pipe without a call.
 
 ## Creating Results
 
@@ -86,7 +86,7 @@ declare function findQuota(user: string): Result<number, { code: 'no-quota'; use
 const outcome = ok<string, { code: 'no-quota'; user: string }>('ada').pipe(
   flatMap(findQuota),                                // chain a Result-returning step
   map(quota => quota * 2),                           // transform the Ok value
-  filter(quota => quota > 0, () => ({ code: 'no-quota' as const, user: 'ada' })),
+  filter(quota => quota > 0, quota => ({ code: 'too-low' as const, user: 'ada', quota })), // joins its error type; a type guard narrows Ok
   tap({ ok: quota => console.log('quota', quota) }), // side effects; observer object with optional ok/err
   mapErr(error => `failed for ${error.user}`),       // transform the error
 );
@@ -113,7 +113,7 @@ const chained = ok<number, never>(1).pipe(
 
 ## Resolving a Pipe
 
-`fold` ends a pipe; it takes an `{ ok, err }` handler object.
+`fold` ends a pipe; it takes `(onOk, onErr)`, like the method `.fold()`.
 
 ```typescript
 import { err } from '@shirudo/result';
@@ -121,10 +121,10 @@ import { fold, map } from '@shirudo/result/operators';
 
 const text = err<'nope', number>('nope').pipe(
   map(n => n + 1),
-  fold({
-    ok: n => `Success: ${n}`,
-    err: e => `Error: ${e}`,
-  }),
+  fold(
+    n => `Success: ${n}`,
+    e => `Error: ${e}`,
+  ),
 ); // "Error: nope"
 ```
 
@@ -234,10 +234,25 @@ const message = await ok<number, string>(1).pipeAsync(
   mapAsync(async id => db.getUser(id)),
   flatMapAsync(async user => ok<string, string>(user.email)),
   tryMapAsync(async email => email.toLowerCase()),
-  foldAsync({
-    ok: async email => `ok: ${email}`,
-    err: async error => `failed: ${String(error)}`,
-  }),
+  foldAsync(
+    async email => `ok: ${email}`,
+    async error => `failed: ${String(error)}`,
+  ),
+);
+```
+
+A fallback that needs a promise uses `orElseAsync` (the callback returns a `Result`) or `recoverElseAsync` (the callback returns a value). `recoverElse(async ...)` would put the promise itself into the `Ok`.
+
+```typescript
+import { err, ok, type Result } from '@shirudo/result';
+import { orElseAsync, recoverElseAsync } from '@shirudo/result/operators';
+
+declare function readCache(key: string): Promise<Result<string, 'miss'>>;
+
+const loaded: Result<string, 'offline'> = err('offline');
+const text = await loaded.pipeAsync(
+  orElseAsync(() => readCache('page')),        // Result<string, 'miss'>
+  recoverElseAsync(async error => `no page: ${error}`), // Result<string, never>
 );
 ```
 
@@ -267,7 +282,7 @@ const guarded = await task(
 
 ## Error Matching
 
-`matchTag(result, key, handlers)` matches a discriminated-union error exhaustively. It must only be called on an `Err` (it throws `MatchOnOkError` on `Ok`); a tag without a handler throws `MatchTagMissingHandlerError`.
+`matchTag(result, key, handlers)` matches a discriminated-union error exhaustively. It compiles only on a Result that cannot be an `Ok`: narrow with `isErr()` first, or pass a Result whose Ok type is `never`; a tag without a handler throws `MatchTagMissingHandlerError`.
 
 ```typescript
 import { Result, matchTag } from '@shirudo/result';
@@ -284,7 +299,7 @@ const message = matchTag(failed, 'code', {
 });
 ```
 
-The fluent builders live on the instance. `matchError()` is Err-only (call it after narrowing with `isErr()`); `run()` only compiles once every error case is handled, `otherwise(...)` handles the rest. Error classes need a distinguishing member (like a literal `code`), otherwise structural typing cannot tell them apart.
+The fluent builders live on the instance. `matchError()` is Err-only and has the same precondition (narrow with `isErr()` first); `run()` only compiles once every error case is handled, `otherwise(...)` handles the rest. Error classes need a distinguishing member (like a literal `code`), otherwise structural typing cannot tell them apart.
 
 ```typescript
 import { Result } from '@shirudo/result';
@@ -332,13 +347,11 @@ import { fromSerialized, ok } from '@shirudo/result';
 const wire = ok(42).toSerialized();       // { _tag: 'Ok', value: 42 }
 const restored = fromSerialized(wire);
 console.log(restored.unwrapOr(0));        // 42
-
-const friendly = ok(42).toUserFriendly(); // { isSuccess: true, data: 42 }
 ```
 
 ## Error Classes
 
-All library errors extend `ResultError` or `ResultTypeError` and carry a stable `code`:
+All library errors extend `ResultError` and carry a stable `code`:
 
 ```typescript
 import { err } from '@shirudo/result';
@@ -361,10 +374,11 @@ Codes: `ERR_UNWRAP_ON_ERR`, `ERR_UNWRAP_ERR_ON_OK`, `ERR_EXPECT_OK`, `ERR_EXPECT
 Version 2 removes these APIs. Replace each call in code written against 1.x as follows:
 
 - `serialize()`: use `toSerialized()`. The shape changes from `{ isSuccess, data?, error? }` to `{ _tag, value | error }`.
+- `toUserFriendly()`: use `fold()` and map each error to a text that is safe for the client. The method returned `error.message` unfiltered.
 - `unwrapOrDefault(result, value)`: use `unwrapOr(result, value)`.
 - `ERR_INVALID_STATE`: use `ERR_INVALID_RESULT_STATE`.
 - Instance `match()`: use `matchError()` (Err-only builder), or `fold` for both states.
-- The operators `match({ ok, err })` / `matchAsync`: use `fold` / `foldAsync`.
+- The operators `match({ ok, err })` / `matchAsync` and `fold({ ok, err })` / `foldAsync({ ok, err })`: use `fold(onOk, onErr)` / `foldAsync(onOk, onErr)`.
 - `mapOr(r, d, f)` / `mapOrElse(r, onErr, onOk)`: use `r.fold(f, () => d)` / `r.fold(onOk, onErr)`.
 - `matchErr()` / `matchErrAsync()`: use `matchErrorToResult()` / `matchErrorToResultAsync()`. The error is `MatchHandlerNotResultError` (`ERR_MATCH_HANDLER_NOT_RESULT`).
 - `bimap`: use `mapBoth`.
@@ -376,6 +390,9 @@ Version 2 removes these APIs. Replace each call in code written against 1.x as f
 - Explicit type arguments on a function that reads a Result, such as `isOk<User, AppError>(result)`: remove them.
 - `Result.is`: use `isResult`.
 - `ResultType<T, E>`: use `SerializedResult<T, E>`.
+- `matchError()`, `matchErrorAsync()` or `matchTag()` on a Result that can be an `Ok`: narrow with `isErr()` first. The call no longer compiles.
+- `ResultTypeError`: use `ResultError`, the base class of every library error. No library error is a `TypeError`.
+- `OperatorFunction` / `AsyncOperatorFunction`: write the function type.
 
 Version 2 requires Node.js 22 or later. `ok(value)` and `err(error)` type the other state as `never`, also inside a collection call, where they gave `any` before. `flatten` moved from `@shirudo/result/collections` to `@shirudo/result/operators`. It also requires the method name in the `MatchOnOkError` constructor: `new MatchOnOkError('matchError')`. `sequenceRecord()` rejects an array or a tuple at compile time; use `sequence()` for a list. It leaves out a key that holds `undefined`, like a missing key. `UnwrapOnErrError` sets `cause` to the Err payload. `ExpectErrError` no longer sets `cause`; read `okValue`. The `cause` of `ExpectOkError` is no longer enumerable. The migration guide owns this list and shows each replacement in full: https://github.com/shi-rudo/result-ts/blob/main/docs/migration/v2.md
 

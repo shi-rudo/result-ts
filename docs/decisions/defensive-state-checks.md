@@ -38,6 +38,9 @@ these branches with malformed Result-likes, so they are covered, not dead.
 ## Consequences
 
 - Every new operator must include the third branch with its context string.
+- A collection helper checks each input with `isResult()` first, because a
+  value without methods would throw a raw `TypeError`, and its message names
+  the input.
 - The duplication is accepted; a shared `assertResultState` helper was
   considered and rejected because it would obscure the per-callsite context
   string and add a call frame to every operator invocation for purely

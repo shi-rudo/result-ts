@@ -19,6 +19,9 @@ type TaggedError =
     | { readonly type: 'network'; readonly retryAfter: number }
     | { readonly type: 'validation'; readonly field: string };
 
+// The types reject an Err-only matcher on a Result that can be an Ok.
+const okFromUntypedCaller = <E>(): Result<never, E> => ok(1) as unknown as Result<never, E>;
+
 describe('Result.matchError()', () => {
     it('dispatches the Err to the handler of its class', () => {
         const result: Result<number, IOError | ValidationError> = Result.err(new IOError('io'));
@@ -35,7 +38,7 @@ describe('Result.matchError()', () => {
     });
 
     it('names matchError() in the Ok-state error message', () => {
-        expect(() => ok<number, Error>(1).matchError()).toThrow('matchError() can only be called on Err results');
+        expect(() => okFromUntypedCaller<Error>().matchError()).toThrow('matchError() can only be called on Err results');
     });
 
     it('is exhaustive with run() (E becomes never)', () => {
@@ -176,7 +179,7 @@ describe('Result.matchError()', () => {
 
 describe('matchTag()', () => {
     it('supports exhaustive object matching for discriminated union errors', () => {
-        const result: Result<number, TaggedError> = Result.err({ type: 'network', retryAfter: 30 });
+        const result: Result<never, TaggedError> = Result.err({ type: 'network', retryAfter: 30 });
 
         const message = matchTag(result, 'type', {
             network: error => `retry:${error.retryAfter}`,
@@ -187,14 +190,14 @@ describe('matchTag()', () => {
     });
 
     it('throws when object matching is called on Ok', () => {
-        expect(() => matchTag(ok<number, TaggedError>(1), 'type', {
+        expect(() => matchTag(okFromUntypedCaller<TaggedError>(), 'type', {
             network: error => `retry:${error.retryAfter}`,
             validation: error => `field:${error.field}`,
         })).toThrow('matchTag() can only be called on Err results');
     });
 
     it('throws MatchTagMissingHandlerError when object matching has no runtime handler for the tag', () => {
-        const result: Result<number, TaggedError> = Result.err({ type: 'network', retryAfter: 30 });
+        const result: Result<never, TaggedError> = Result.err({ type: 'network', retryAfter: 30 });
 
         let caught: unknown;
         try {
@@ -211,7 +214,7 @@ describe('matchTag()', () => {
     });
 
     it('does not resolve handlers from the prototype chain (e.g. tag "toString")', () => {
-        const result = Result.err({ type: 'toString' }) as unknown as Result<number, TaggedError>;
+        const result = Result.err({ type: 'toString' }) as unknown as Result<never, TaggedError>;
 
         expect(() => matchTag(result, 'type', {} as never)).toThrow(MatchTagMissingHandlerError);
     });
@@ -220,7 +223,7 @@ describe('matchTag()', () => {
         const malformed = {
             isOk: () => false,
             isErr: () => false,
-        } as unknown as Result<number, TaggedError>;
+        } as unknown as Result<never, TaggedError>;
 
         expect(() => matchTag(malformed, 'type', {
             network: error => `retry:${error.retryAfter}`,
@@ -443,7 +446,7 @@ describe('Result.matchErrorAsync()', () => {
     });
 
     it('names matchErrorAsync() in the Ok-state error message', () => {
-        expect(() => ok<number, Error>(1).matchErrorAsync()).toThrow('matchErrorAsync() can only be called on Err results');
+        expect(() => okFromUntypedCaller<Error>().matchErrorAsync()).toThrow('matchErrorAsync() can only be called on Err results');
     });
 
     it('supports async guard and tag handlers with otherwise fallback', async () => {

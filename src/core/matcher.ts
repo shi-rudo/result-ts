@@ -1,4 +1,5 @@
-import type { Result } from './result';
+import type { Err, Ok, Result } from './result';
+import type { AnyResult, ErrOnlyResult, ErrValueOf } from './resultMembers';
 import { InvalidResultStateError, MatchHandlerNotResultError, MatchOnOkError, MatchTagMissingHandlerError } from '../errors';
 import { isResult } from './isResult';
 import { discardRejection } from '../discardRejection';
@@ -32,13 +33,16 @@ type TaggedMember<E, K extends PropertyKey, V extends PropertyKey> = E extends u
 type WithoutTag<E, K extends PropertyKey, V extends PropertyKey> =
     [IsSingleLiteral<K>, IsSingleLiteral<V>] extends [true, true] ? Exclude<E, TaggedBy<K, V>> : E;
 
-// A map cannot hold a handler for every value of a tag such as `string`.
+// A map cannot hold a handler for every value of a tag such as `string`, and a
+// value that is no property key, such as an object, is no tag.
 type TagHandlerMap<E, K extends keyof E> =
     IsAny<TagValue<E, K>> extends true
         ? Readonly<Record<PropertyKey, (error: any) => unknown>>
-        : true extends IsBroadKey<TagValue<E, K>>
-          ? never
-          : { readonly [V in TagValue<E, K>]: (error: TaggedMember<E, K, V>) => unknown };
+        : [E[K]] extends [PropertyKey]
+          ? true extends IsBroadKey<TagValue<E, K>>
+              ? never
+              : { readonly [V in TagValue<E, K>]: (error: TaggedMember<E, K, V>) => unknown }
+          : never;
 type TagHandlerReturn<Handlers> = {
     [K in keyof Handlers]: Handlers[K] extends (...args: any[]) => infer R ? R : never;
 }[keyof Handlers];
@@ -47,16 +51,31 @@ const matchesTag = <K extends PropertyKey, V extends PropertyKey>(value: unknown
     return value !== null && typeof value === 'object' && (value as Record<PropertyKey, unknown>)[key] === tag;
 };
 
+/**
+ * Calls the handler for the tag that the error holds under `key`. The call
+ * compiles only on a Result that cannot be an `Ok`, and with one handler per tag.
+ */
 export function matchTag<
-    T,
-    K extends keyof E & PropertyKey,
     E extends Record<K, PropertyKey>,
+    K extends keyof E & PropertyKey,
     Handlers extends TagHandlerMap<E, K>,
 >(
-    result: Result<T, E>,
+    result: Err<any, E> | Ok<never, E>,
     key: K,
     handlers: Handlers
-): TagHandlerReturn<Handlers> {
+): TagHandlerReturn<Handlers>;
+// A union of several Err types has no single `E` to infer, so this overload reads
+// every member. A caller that is generic over the Result needs the first one.
+export function matchTag<
+    R extends ErrOnlyResult,
+    K extends keyof ErrValueOf<R> & PropertyKey,
+    Handlers extends TagHandlerMap<ErrValueOf<R>, K>,
+>(
+    result: R,
+    key: K,
+    handlers: Handlers
+): TagHandlerReturn<Handlers>;
+export function matchTag(result: AnyResult, key: PropertyKey, handlers: Readonly<Record<PropertyKey, unknown>>): unknown {
     if (result.isOk()) throw new MatchOnOkError('matchTag');
 
     if (result.isErr()) {
@@ -64,11 +83,11 @@ export function matchTag<
         const tag = error[key];
         // Own-property lookup only: inherited members like Object.prototype.toString
         // must never be picked up as handlers.
-        const handler = Object.hasOwn(handlers, tag) ? handlers[tag as unknown as keyof Handlers] : undefined;
+        const handler = Object.hasOwn(handlers, tag) ? handlers[tag] : undefined;
 
         if (typeof handler !== 'function') throw new MatchTagMissingHandlerError(tag);
 
-        return (handler as (matchedError: never) => TagHandlerReturn<Handlers>)(error as never);
+        return handler(error);
     }
 
     throw new InvalidResultStateError('matchTag');

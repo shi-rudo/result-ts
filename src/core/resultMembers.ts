@@ -1,6 +1,12 @@
-import type { Result } from './result';
+import type { Err, Ok, Result } from './result';
 
 export type AnyResult = Result<any, any>;
+
+/**
+ * A Result that cannot be an `Ok`: either `.isErr()` narrowed it, or its Ok type
+ * is `never`, as in the return type of `err(error)`.
+ */
+export type ErrOnlyResult = Err<any, any> | Ok<never, any>;
 
 // A function that returns `err(new A())`, `err(new B())` and `ok(value)` has the
 // return type `Err<never, A> | Err<never, B> | Ok<T, never>`. A signature with

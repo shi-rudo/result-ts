@@ -1,6 +1,8 @@
 import type { Result } from './result';
 import { ok } from './result';
 import { InvalidResultStateError } from '../errors';
+import { describeValue } from '../describeValue';
+import { isResult } from './isResult';
 
 type OkValueOf<R> = R extends Result<infer T, any> ? T : never;
 type ErrValueOf<R> = R extends Result<any, infer E> ? E : never;
@@ -18,7 +20,12 @@ export function sequence<const Results extends readonly Result<any, any>[]>(
 ): Result<SequenceValues<Results>, ErrValueOf<Results[number]>> {
     const values: Array<OkValueOf<Results[number]>> = [];
 
+    let index = 0;
     for (const result of results) {
+        if (!isResult(result)) {
+            throw new InvalidResultStateError('sequence', `input ${index} is ${describeValue(result)}, not a Result`);
+        }
+        index += 1;
         if (result.isOk()) {
             values.push(result.value as OkValueOf<Results[number]>);
             continue;

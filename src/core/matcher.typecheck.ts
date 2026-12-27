@@ -226,11 +226,60 @@ type AMemberWithAUnionTagStaysOpenUntilItsClassIsHandled = Expect<Equal<typeof p
 // @ts-expect-error one tag of a member with a union tag does not handle the member.
 apiFailure.matchError().whenTag('code', 'not_found', () => 1).whenTag('code', 'offline', () => 2).run();
 
-declare const broadFailure: Result<number, { readonly code: string }>;
+declare const broadFailure: Result<never, { readonly code: string }>;
 // @ts-expect-error a map cannot hold a handler for every string.
 matchTag(broadFailure, 'code', { other: () => 1 });
+
+declare const nestedFailure: Result<never, { readonly detail: { readonly id: number }; readonly retry: 1 | undefined }>;
+// @ts-expect-error an object is no tag.
+matchTag(nestedFailure, 'detail', {});
+// @ts-expect-error a tag that can be missing has no handler for that case.
+matchTag(nestedFailure, 'retry', { 1: () => 1 });
 
 declare const unknownFailure: Result<number, unknown>;
 if (!unknownFailure.isErr()) throw new Error('expected Err');
 const unknownCode = unknownFailure.matchError().whenTag('code', 'ENOENT', error => error).otherwise(() => null);
 type WhenTagNarrowsAnUnknownError = Expect<Equal<typeof unknownCode, { readonly code: 'ENOENT' } | null>>;
+
+// An Err-only matcher throws `MatchOnOkError` on an Ok, so it requires a Result that cannot be one.
+declare const open: Result<number, TaggedError>;
+declare const openVoid: Result<void, TaggedError>;
+const everyTag = { network: () => 1, validation: () => 2 };
+// @ts-expect-error narrow with `.isErr()` first.
+open.matchError();
+// @ts-expect-error narrow with `.isErr()` first.
+open.matchErrorAsync();
+// @ts-expect-error narrow with `.isErr()` first.
+matchTag(open, 'type', everyTag);
+// @ts-expect-error an Ok without a value is still an Ok.
+openVoid.matchError();
+if (open.isOk()) {
+    // @ts-expect-error an Ok holds no error.
+    open.matchError();
+} else {
+    open.matchError();
+    open.matchErrorAsync();
+    matchTag(open, 'type', everyTag);
+}
+
+// `never` as the Ok type proves the same without a check.
+declare const failure: TaggedError;
+err(failure).matchError();
+err(failure).matchErrorAsync();
+matchTag(err(failure), 'type', everyTag);
+
+// A matcher that passes an Ok through accepts every Result.
+open.matchErrorToResult();
+open.matchErrorToResultAsync();
+
+export function matchGeneric<T, E>(result: Result<T, E>): string {
+    // @ts-expect-error narrow with `.isErr()` first.
+    result.matchError();
+    if (result.isOk()) return 'ok';
+    return result.matchError().otherwise(error => String(error));
+}
+
+export function matchTagGeneric<R extends Result<unknown, TaggedError>>(result: R): number {
+    if (result.isErr()) return matchTag(result, 'type', everyTag);
+    return 0;
+}

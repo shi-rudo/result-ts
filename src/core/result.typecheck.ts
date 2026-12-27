@@ -189,6 +189,9 @@ type FromSerializedKeepsTheTypesOfTheShape = Expect<
 // @ts-expect-error `.serialize()` does not exist, use `.toSerialized()`.
 okResult.serialize();
 
+// @ts-expect-error `.toUserFriendly()` does not exist, use `.fold()`.
+okResult.toUserFriendly();
+
 // @ts-expect-error `.match()` does not exist, use `.matchError()`.
 errResult.match();
 
@@ -254,3 +257,12 @@ void rootEntry.recoverWith;
 
 // @ts-expect-error `expectResult` does not exist, use `expectOk`.
 void rootEntry.expectResult;
+
+// @ts-expect-error `ResultTypeError` does not exist, use `ResultError`.
+void rootEntry.ResultTypeError;
+
+// @ts-expect-error `OperatorFunction` does not exist, write the function type.
+void (null as unknown as rootEntry.OperatorFunction<number, string, number>);
+
+// @ts-expect-error `AsyncOperatorFunction` does not exist, write the function type.
+void (null as unknown as rootEntry.AsyncOperatorFunction<number, string, number>);

@@ -60,6 +60,12 @@ describe('filterAsync', () => {
         }
     });
 
+    it('passes the rejected value to the error function', async () => {
+        const filtered = await ok(30).pipeAsync(filterAsync(async (v) => v > 40, async (v) => `${v} is too small`));
+
+        expect(filtered).toEqual(err('30 is too small'));
+    });
+
     it('works in async pipe chains', async () => {
         const result = await ok(50).pipeAsync(
             filterAsync(async (v) => v > 40, async () => 'too small'),

@@ -22,7 +22,7 @@ describe('Result.pipe', () => {
         const out = ok<number, string>(2).pipe(
             map((n) => n + 1),
             flatMap((n) => ok<number, string>(n * 3)),
-            fold({ ok: (v) => v, err: () => -1 }),
+            fold((v) => v, () => -1),
         );
 
         expect(out).toBe(9);
@@ -35,7 +35,7 @@ describe('Result.pipe', () => {
         const out = Result.err<string, number>('boom').pipe(
             map(project),
             mapErr(projectErr),
-            fold({ ok: () => 'ok', err: (e) => e }),
+            fold(() => 'ok', (e) => e),
         );
 
         expect(project).not.toHaveBeenCalled();
@@ -46,7 +46,7 @@ describe('Result.pipe', () => {
     it('can switch to Err in pipe', () => {
         const out = ok<number, string>(2).pipe(
             filter((n) => n > 2, () => 'too small'),
-            fold({ ok: () => 'ok', err: (e) => e }),
+            fold(() => 'ok', (e) => e),
         );
 
         expect(out).toBe('too small');
@@ -62,7 +62,7 @@ describe('Result.pipe', () => {
             filter((v) => v % 2 === 0, () => 'odd'),
             tap({ ok: (v) => seen.push(`afterFilter:${v}`) }),
             flatMap((v) => ok<number, string>(v * 10)),
-            fold({ ok: (v) => v, err: () => -1 }),
+            fold((v) => v, () => -1),
         );
 
         expect(out).toBe(20);
@@ -79,7 +79,7 @@ describe('Result.pipe', () => {
             tap({ ok: okSpy, err: errSpy }),
             map(mapSpy),
             mapErr((e) => e.toUpperCase()),
-            fold({ ok: (v) => `ok:${v}`, err: (e) => e }),
+            fold((v) => `ok:${v}`, (e) => e),
         );
 
         expect(okSpy).not.toHaveBeenCalled();
@@ -108,7 +108,7 @@ describe('Result.pipe', () => {
         const outOk = firstResult(2).pipe(
             flatMap(secondResult),
             flatMap(thirdResult),
-            fold({ ok: (v) => v, err: (e) => e.message }),
+            fold((v) => v, (e) => e.message),
         );
 
         expect(outOk).toBe('even');
@@ -123,7 +123,7 @@ describe('Result.pipe', () => {
         const outErr = firstResult(-1).pipe(
             flatMap(secondResult),
             flatMap(thirdResult),
-            fold({ ok: (v) => v, err: (e) => e.message }),
+            fold((v) => v, (e) => e.message),
         );
 
         expect(outErr).toBe('negative');
@@ -231,7 +231,7 @@ describe('Result.tryCatch', () => {
         const result = ok('{"name": "test"}').pipe(
             tryCatch(() => JSON.parse('invalid json')),
             mapErr((error: unknown) => `Parse error: ${(error as Error).name}`),
-            fold({ ok: () => 'success', err: (e) => e })
+            fold(() => 'success', (e) => e)
         );
 
         expect(result).toBe('Parse error: SyntaxError');
@@ -303,7 +303,7 @@ describe('Result.tryCatchAsync', () => {
         const result = await ok('invalid json').pipeAsync(
             tryCatchAsync(async () => JSON.parse('invalid json')),
             mapErr((error: unknown) => `Async parse error: ${(error as Error).name}`),
-            fold({ ok: () => 'success', err: (e) => e })
+            fold(() => 'success', (e) => e)
         );
 
         expect(result).toBe('Async parse error: SyntaxError');
@@ -447,7 +447,7 @@ describe('Result.pipeAsync', () => {
             flatMapAsync(firstResult),
             flatMapAsync(secondResult),
             flatMapAsync(thirdResult),
-            fold({ ok: (v) => v, err: (e) => e.message }),
+            fold((v) => v, (e) => e.message),
         );
 
         expect(outOk).toBe('even');
@@ -463,7 +463,7 @@ describe('Result.pipeAsync', () => {
             flatMapAsync(firstResult),
             flatMapAsync(secondResult),
             flatMapAsync(thirdResult),
-            foldAsync({ ok: (v) => Promise.resolve(v), err: (e) => Promise.resolve(e.message) }),
+            foldAsync((v) => Promise.resolve(v), (e) => Promise.resolve(e.message)),
         );
 
         expect(outErr).toBe('negative');
@@ -481,7 +481,7 @@ describe('Result.pipeAsync', () => {
             tapAsync({ ok: async (v) => { seen.push(`afterMap:${v}`); } }),
             filterAsync(async (v) => v % 2 === 0, async () => 'odd'),
             mapErrAsync(async (e) => `wrapped:${e}`),
-            fold({ ok: (v) => v, err: (e) => e.length }),
+            fold((v) => v, (e) => e.length),
         );
 
         expect(out).toBe(2);
