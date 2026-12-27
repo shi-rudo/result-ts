@@ -6,10 +6,10 @@ import { err, ok } from './result';
 describe('fold', () => {
     it('folds Ok value', () => {
         const out = ok(2).pipe(
-            fold({
-                ok: (value) => value * 2,
-                err: () => -1,
-            })
+            fold(
+                (value) => value * 2,
+                () => -1,
+            )
         );
 
         expect(out).toBe(4);
@@ -17,10 +17,10 @@ describe('fold', () => {
 
     it('folds Err value', () => {
         const out = err('boom').pipe(
-            fold({
-                ok: () => 'ok',
-                err: (error) => error,
-            })
+            fold(
+                () => 'ok',
+                (error) => error,
+            )
         );
 
         expect(out).toBe('boom');

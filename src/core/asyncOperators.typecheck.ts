@@ -41,7 +41,7 @@ type TapAsyncAcceptsSynchronousObservers = Expect<Equal<typeof tapped, Promise<R
 const filtered = source.pipeAsync(filterAsync(value => value > 0, () => 'parse' as const));
 type FilterAsyncAcceptsASynchronousPredicateAndErrorFactory = Expect<Equal<typeof filtered, Promise<Result<number, 'parse'>>>>;
 
-const folded = source.pipeAsync(foldAsync({ ok: value => value * 2, err: async () => 0 }));
+const folded = source.pipeAsync(foldAsync(value => value * 2, async () => 0));
 type FoldAsyncAcceptsSynchronousAndAsynchronousHandlers = Expect<Equal<typeof folded, Promise<number>>>;
 
 const caught = source.pipeAsync(tryCatchAsync(() => JSON.parse('{}') as unknown, () => 'json' as const));
@@ -67,7 +67,7 @@ const thenables = {
     mapErrAsync: source.pipeAsync(mapErrAsync(query)),
     tryMapAsync: source.pipeAsync(tryMapAsync(query, () => 'query' as const)),
     tryCatchAsync: source.pipeAsync(tryCatchAsync(query, () => 'query' as const)),
-    foldAsync: source.pipeAsync(foldAsync({ ok: query, err: query })),
+    foldAsync: source.pipeAsync(foldAsync(query, query)),
     flatMapAsync: source.pipeAsync(flatMapAsync(queryResult)),
     eitherBranch: source.pipeAsync(mapAsync(async () => (condition ? query() : 'cached' as const))),
     thunk: collectFirstOkAsync([queryResult]),

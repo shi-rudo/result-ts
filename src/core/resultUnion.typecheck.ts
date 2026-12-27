@@ -115,7 +115,7 @@ type FunctionsReadEveryMemberOfTheUnion = Expect<Equal<typeof functions, {
 
 const piped = loaded.pipe(map(user => user.id), flatMap(id => load(id)), orElse(() => load(2)), recoverElse(error => error.code));
 type OperatorsAcceptTheUnionFromACallback = Expect<Equal<typeof piped, Result<User | 'NOT_FOUND' | 'FORBIDDEN', never>>>;
-const pipedArguments = loaded.pipe(and(load(1)), or(load(2)), zip(load(3)), fold({ ok: pair => pair.length, err: error => error.code }));
+const pipedArguments = loaded.pipe(and(load(1)), or(load(2)), zip(load(3)), fold(pair => pair.length, error => error.code));
 type OperatorsAcceptTheUnionAsAnArgument = Expect<Equal<typeof pipedArguments, 2 | 'NOT_FOUND' | 'FORBIDDEN'>>;
 const pipedAsync = ok(1).pipeAsync(flatMapAsync(async id => load(id)), flatMapAsync(({ id }) => load(id)));
 type AsyncOperatorsAcceptTheUnionFromACallback = Expect<Equal<typeof pipedAsync, Promise<Result<User, LoadError>>>>;

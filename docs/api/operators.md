@@ -20,7 +20,7 @@ import { map, flatMapAsync } from '@shirudo/result/operators';
 | `recoverElse(fn)` | Convert `Err` to `Ok` using the error value. |
 | `tryCatch(fn)` | Run a function and catch exceptions into `Err`. |
 | `tryMap(fn)` | Like `map`, but catches exceptions. |
-| `fold({ ok, err })` | End a pipe and return a value based on state. |
+| `fold(onOk, onErr)` | End a pipe and return a value based on state. |
 
 ## Async Operators
 

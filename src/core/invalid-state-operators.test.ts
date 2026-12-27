@@ -42,10 +42,10 @@ describe('pipe operators invalid Result state handling', () => {
     } as unknown as Result<number, string>;
 
     it('throws InvalidResultStateError from synchronous operators', () => {
-        expect(() => fold<number, string, number>({
-            ok: value => value,
-            err: error => error.length,
-        })(malformed)).toThrow(InvalidResultStateError);
+        expect(() => fold<number, string, number>(
+            value => value,
+            error => error.length,
+        )(malformed)).toThrow(InvalidResultStateError);
 
         expect(() => collectAllErrors([malformed])).toThrow(InvalidResultStateError);
         expect(() => collectFirstOk([malformed])).toThrow(InvalidResultStateError);
@@ -72,10 +72,10 @@ describe('pipe operators invalid Result state handling', () => {
 
     it('rejects InvalidResultStateError from async operators', async () => {
         await expect(collectFirstOkParallelAsync([])).resolves.toEqual(err([]));
-        await expect(foldAsync<number, string, number>({
-            ok: async value => value,
-            err: async error => error.length,
-        })(malformed)).rejects.toThrow(InvalidResultStateError);
+        await expect(foldAsync<number, string, number>(
+            async value => value,
+            async error => error.length,
+        )(malformed)).rejects.toThrow(InvalidResultStateError);
 
         await expect(tapAsync<number, string>({})(ok(1))).resolves.toEqual(ok(1));
         await expect(tapAsync<number, string>({})(malformed)).rejects.toThrow(InvalidResultStateError);

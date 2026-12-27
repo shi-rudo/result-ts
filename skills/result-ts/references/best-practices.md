@@ -59,10 +59,10 @@ function process(input: string): string {
     flatMap(parse),
     flatMap(validate),
     map(n => n * 2),
-    fold({
-      ok: n => `Result: ${n}`,
-      err: error => `Failed: ${error.code}`,
-    }),
+    fold(
+      n => `Result: ${n}`,
+      error => `Failed: ${error.code}`,
+    ),
   );
 }
 ```

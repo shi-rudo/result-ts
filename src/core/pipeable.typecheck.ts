@@ -45,7 +45,7 @@ type PipeAsyncAcceptsTheInferredReturnOfAFunction = Expect<
 >;
 
 export function formatOr<T>(result: Result<T, string>, fallback: T, format: (value: T) => string): string {
-    return result.pipe(fold({ ok: value => value, err: () => fallback }), format);
+    return result.pipe(fold(value => value, () => fallback), format);
 }
 
 export function loadThenFormat<T>(

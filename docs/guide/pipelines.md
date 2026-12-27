@@ -53,9 +53,9 @@ Use `fold` when a pipeline should end in a non-Result value.
 import { fold, ok } from '@shirudo/result';
 
 const message = ok(42).pipe(
-    fold({
-        ok: value => `Success: ${value}`,
-        err: error => `Error: ${String(error)}`,
-    }),
+    fold(
+        value => `Success: ${value}`,
+        error => `Error: ${String(error)}`,
+    ),
 );
 ```

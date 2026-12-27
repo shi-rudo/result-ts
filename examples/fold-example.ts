@@ -74,10 +74,10 @@ const foldMethodResult = result1.fold(
 
 // Using fold (pipe operator) - functionally equivalent
 const foldPipeResult = result1.pipe(
-    fold({
-        ok: val => val + 10,
-        err: () => 0
-    })
+    fold(
+        val => val + 10,
+        () => 0,
+    )
 );
 
 console.log(foldMethodResult === foldPipeResult); // true

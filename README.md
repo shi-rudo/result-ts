@@ -54,13 +54,13 @@ if (result.isOk()) {
 // and the error keeps its type all the way to `fold`:
 const message = loadUser('1').pipe(
     map(user => `Welcome back, ${user.email}`),
-    fold({
-        ok: greeting => greeting,
-        err: error =>
+    fold(
+        greeting => greeting,
+        error =>
             error.code === 'not-found'
                 ? `No user with id ${error.id}`
                 : `User ${error.id} is deactivated`,
-    }),
+    ),
 );
 ```
 

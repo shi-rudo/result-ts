@@ -32,7 +32,7 @@ export async function checkLibrary(lib) {
     const { Result, ok, err, map, flatMap, mapErr, mapAsync, fold, task, matchTag, sequence, sequenceRecord } = lib;
     const failures = [];
 
-    expectEqual(failures, 'pipe', ok(2).pipe(map(value => value * 3), flatMap(value => ok(value + 1)), fold({ ok: value => value, err: () => -1 })), 7);
+    expectEqual(failures, 'pipe', ok(2).pipe(map(value => value * 3), flatMap(value => ok(value + 1)), fold(value => value, () => -1)), 7);
     expectEqual(failures, 'pipe on Err', err('boom').pipe(map(value => value * 3), mapErr(error => `mapped ${error}`)).toSerialized(), { _tag: 'Err', error: 'mapped boom' });
 
     const piped = await ok(2).pipeAsync(mapAsync(async value => value + 1), map(value => value * 2));

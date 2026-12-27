@@ -141,10 +141,10 @@ function doSomething(): string {
   return Result.try(mightFail).pipe(
     map(value => `Success: ${value}`),
     mapErr(e => (e instanceof SpecificError ? 'Handled specific error' : 'Generic error')),
-    fold({
-      ok: value => value,
-      err: error => error,
-    }),
+    fold(
+      value => value,
+      error => error,
+    ),
   );
 }
 ```

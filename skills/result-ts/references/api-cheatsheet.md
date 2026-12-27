@@ -113,7 +113,7 @@ const chained = ok<number, never>(1).pipe(
 
 ## Resolving a Pipe
 
-`fold` ends a pipe; it takes an `{ ok, err }` handler object.
+`fold` ends a pipe; it takes `(onOk, onErr)`, like the method `.fold()`.
 
 ```typescript
 import { err } from '@shirudo/result';
@@ -121,10 +121,10 @@ import { fold, map } from '@shirudo/result/operators';
 
 const text = err<'nope', number>('nope').pipe(
   map(n => n + 1),
-  fold({
-    ok: n => `Success: ${n}`,
-    err: e => `Error: ${e}`,
-  }),
+  fold(
+    n => `Success: ${n}`,
+    e => `Error: ${e}`,
+  ),
 ); // "Error: nope"
 ```
 
@@ -234,10 +234,10 @@ const message = await ok<number, string>(1).pipeAsync(
   mapAsync(async id => db.getUser(id)),
   flatMapAsync(async user => ok<string, string>(user.email)),
   tryMapAsync(async email => email.toLowerCase()),
-  foldAsync({
-    ok: async email => `ok: ${email}`,
-    err: async error => `failed: ${String(error)}`,
-  }),
+  foldAsync(
+    async email => `ok: ${email}`,
+    async error => `failed: ${String(error)}`,
+  ),
 );
 ```
 
@@ -363,7 +363,7 @@ Version 2 removes these APIs. Replace each call in code written against 1.x as f
 - `unwrapOrDefault(result, value)`: use `unwrapOr(result, value)`.
 - `ERR_INVALID_STATE`: use `ERR_INVALID_RESULT_STATE`.
 - Instance `match()`: use `matchError()` (Err-only builder), or `fold` for both states.
-- The operators `match({ ok, err })` / `matchAsync`: use `fold` / `foldAsync`.
+- The operators `match({ ok, err })` / `matchAsync` and `fold({ ok, err })` / `foldAsync({ ok, err })`: use `fold(onOk, onErr)` / `foldAsync(onOk, onErr)`.
 - `mapOr(r, d, f)` / `mapOrElse(r, onErr, onOk)`: use `r.fold(f, () => d)` / `r.fold(onOk, onErr)`.
 - `matchErr()` / `matchErrAsync()`: use `matchErrorToResult()` / `matchErrorToResultAsync()`. The error is `MatchHandlerNotResultError` (`ERR_MATCH_HANDLER_NOT_RESULT`).
 - `bimap`: use `mapBoth`.
