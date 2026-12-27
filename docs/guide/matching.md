@@ -1,6 +1,6 @@
 # Pattern Matching
 
-Use `.matchError()` for fluent Err-only matching after narrowing with `.isErr()`.
+Use `.matchError()` for fluent Err-only matching after narrowing with `.isErr()`. The call does not compile on a Result that can still be an `Ok`.
 
 ```ts
 import { Result } from '@shirudo/result';
@@ -92,7 +92,7 @@ if (result.isErr()) {
 }
 ```
 
-For object-style exhaustive handling, use `matchTag(result, key, handlers)`.
+For object-style exhaustive handling, use `matchTag(result, key, handlers)`. Like `.matchError()`, it compiles only on a Result that cannot be an `Ok`, so narrow it with `.isErr()` first. `Result.err(...)` in the example has the Ok type `never` and needs no check.
 
 ```ts
 import { Result, matchTag } from '@shirudo/result';

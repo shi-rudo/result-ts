@@ -298,8 +298,8 @@ describe('Result class', () => {
 
         describe('matchError', () => {
             it('throws for malformed Result state', () => {
-                const malformed = { _tag: 'Invalid' } as unknown as Result<number, string>;
-                const source = ok<number, string>(0);
+                const malformed = { _tag: 'Invalid' } as unknown as Result<never, string>;
+                const source = err('error');
 
                 expect(() => source.matchError.call(malformed)).toThrow(InvalidResultStateError);
                 expect(() => source.matchErrorAsync.call(malformed)).toThrow(InvalidResultStateError);

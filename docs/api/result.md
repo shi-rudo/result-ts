@@ -31,7 +31,7 @@
 - `.fold(onOk, onErr)`: Handle both states and return a single value.
 - `.pipe(...)`: Chain synchronous operators.
 - `.pipeAsync(...)`: Chain asynchronous operators.
-- `.matchError()`: Start an Err-only fluent matcher after `.isErr()` narrowing.
+- `.matchError()`: Start an Err-only fluent matcher. It compiles only after `.isErr()` narrowing, or if the Ok type is `never`.
 - `.matchErrorAsync()`: Async variant of `.matchError()`.
 - `.matchErrorToResult()`: Transform Err cases while returning a `Result`.
 - `.matchErrorToResultAsync()`: Async variant of `.matchErrorToResult()`.
@@ -62,6 +62,6 @@ All APIs remain available from the package root. Focused subpath exports are als
 - `@shirudo/result/collections`
 
 - `isResult(value)`: Check whether a value is a valid branded `Result` with a matching `_tag` and payload shape.
-- `matchTag(result, key, handlers)`: Exhaustively match discriminated-union Err values by tag.
+- `matchTag(result, key, handlers)`: Exhaustively match discriminated-union Err values by tag. It has the same precondition as `.matchError()`.
 - `contains(result, value)`: Check whether an `Ok` contains a value.
 - `containsErr(result, error)`: Check whether an `Err` contains an error.

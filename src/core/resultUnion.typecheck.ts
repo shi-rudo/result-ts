@@ -1,5 +1,5 @@
 import {
-    and, combine, contains, containsErr, err, expectErr, expectOk, flatMap, flatMapAsync, fold, isErr, isOk, map, ok, or, orElse,
+    and, combine, contains, containsErr, err, expectErr, expectOk, flatMap, flatMapAsync, fold, isErr, isOk, map, matchTag, ok, or, orElse,
     recoverElse, swap, toNullable, toPromise, unwrap, unwrapErr, unwrapOr, unwrapOrElse, unwrapOrThrow, zip, type Ok, type Result,
 } from '../index';
 
@@ -63,13 +63,16 @@ type MethodsReadEveryMemberOfTheUnion = Expect<Equal<typeof methods, {
     serialized: { readonly _tag: 'Ok'; readonly value: User } | { readonly _tag: 'Err'; readonly error: LoadError };
 }>>;
 
-const matched = loaded.matchError().when(NotFound, () => 1).when(Forbidden, () => 2).run();
-const matchedAsync = loaded.matchErrorAsync().when(NotFound, () => 1).when(Forbidden, () => 2).run();
+const failedLoad = loaded.isErr() ? loaded : err(new NotFound('z'));
+const matched = failedLoad.matchError().when(NotFound, () => 1).when(Forbidden, () => 2).run();
+const matchedAsync = failedLoad.matchErrorAsync().when(NotFound, () => 1).when(Forbidden, () => 2).run();
+const matchedTag = matchTag(failedLoad, 'code', { NOT_FOUND: () => 1, FORBIDDEN: () => 2 });
 const recovered = loaded.matchErrorToResult().when(NotFound, () => ok('guest')).when(Forbidden, error => err(error)).run();
 const recoveredAsync = loaded.matchErrorToResultAsync().when(NotFound, () => ok('guest')).when(Forbidden, error => err(error)).run();
 type MatchersReadEveryMemberOfTheUnion = [
     Expect<Equal<typeof matched, number>>,
     Expect<Equal<typeof matchedAsync, Promise<number>>>,
+    Expect<Equal<typeof matchedTag, number>>,
     Expect<Equal<typeof recovered, Result<User | string, Forbidden>>>,
     Expect<Equal<typeof recoveredAsync, Promise<Result<User | string, Forbidden>>>>,
 ];

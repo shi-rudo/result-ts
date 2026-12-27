@@ -267,7 +267,7 @@ const guarded = await task(
 
 ## Error Matching
 
-`matchTag(result, key, handlers)` matches a discriminated-union error exhaustively. It must only be called on an `Err` (it throws `MatchOnOkError` on `Ok`); a tag without a handler throws `MatchTagMissingHandlerError`.
+`matchTag(result, key, handlers)` matches a discriminated-union error exhaustively. It compiles only on a Result that cannot be an `Ok`: narrow with `isErr()` first, or pass a Result whose Ok type is `never`; a tag without a handler throws `MatchTagMissingHandlerError`.
 
 ```typescript
 import { Result, matchTag } from '@shirudo/result';
@@ -284,7 +284,7 @@ const message = matchTag(failed, 'code', {
 });
 ```
 
-The fluent builders live on the instance. `matchError()` is Err-only (call it after narrowing with `isErr()`); `run()` only compiles once every error case is handled, `otherwise(...)` handles the rest. Error classes need a distinguishing member (like a literal `code`), otherwise structural typing cannot tell them apart.
+The fluent builders live on the instance. `matchError()` is Err-only and has the same precondition (narrow with `isErr()` first); `run()` only compiles once every error case is handled, `otherwise(...)` handles the rest. Error classes need a distinguishing member (like a literal `code`), otherwise structural typing cannot tell them apart.
 
 ```typescript
 import { Result } from '@shirudo/result';
@@ -375,6 +375,7 @@ Version 2 removes these APIs. Replace each call in code written against 1.x as f
 - Explicit type arguments on a function that reads a Result, such as `isOk<User, AppError>(result)`: remove them.
 - `Result.is`: use `isResult`.
 - `ResultType<T, E>`: use `SerializedResult<T, E>`.
+- `matchError()`, `matchErrorAsync()` or `matchTag()` on a Result that can be an `Ok`: narrow with `isErr()` first. The call no longer compiles.
 - `ResultTypeError`: use `ResultError`, the base class of every library error. No library error is a `TypeError`.
 - `OperatorFunction` / `AsyncOperatorFunction`: write the function type.
 

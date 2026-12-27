@@ -1,7 +1,7 @@
 import { Pipeable } from './pipeable';
 import { AsyncErrorMatchBuilder, AsyncErrorToResultMatchBuilder, ErrorMatchBuilder, ErrorToResultMatchBuilder } from './matcher';
 import { RESULT_BRAND } from './brand';
-import type { AnyResult, ErrMemberOf, ErrValueOf, OkMemberOf, OkValueOf } from './resultMembers';
+import type { AnyResult, ErrMemberOf, ErrOnlyResult, ErrValueOf, OkMemberOf, OkValueOf } from './resultMembers';
 import { sequence } from './sequence';
 import { combine } from './zip';
 import {
@@ -145,18 +145,18 @@ abstract class ResultBase extends Pipeable {
      * Starts an Err-only matcher: a `.when(...)` chain over the error value,
      * which returns an {@link ErrorMatchBuilder}.
      *
-     * To handle both states, use `fold`. On an `Ok` this method throws
-     * `MatchOnOkError`, so narrow the Result first, for example inside
-     * `if (result.isErr()) { ... }`.
+     * To handle both states, use `fold`. The call compiles only on a Result that
+     * cannot be an `Ok`, for example inside `if (result.isErr()) { ... }`. An `Ok`
+     * from an untyped caller throws `MatchOnOkError`.
      */
-    matchError<R extends AnyResult>(this: R): ErrorMatchBuilder<ErrValueOf<R>, never>;
+    matchError<R extends ErrOnlyResult>(this: R): ErrorMatchBuilder<ErrValueOf<R>, never>;
     matchError(this: AnyResult): ErrorMatchBuilder<any, never> {
         if (this._tag === 'Err') return new ErrorMatchBuilder(this.error);
         if (this._tag === 'Ok') throw new MatchOnOkError('matchError');
         throw new InvalidResultStateError('Result.matchError');
     }
 
-    matchErrorAsync<R extends AnyResult>(this: R): AsyncErrorMatchBuilder<ErrValueOf<R>, never>;
+    matchErrorAsync<R extends ErrOnlyResult>(this: R): AsyncErrorMatchBuilder<ErrValueOf<R>, never>;
     matchErrorAsync(this: AnyResult): AsyncErrorMatchBuilder<any, never> {
         if (this._tag === 'Err') return new AsyncErrorMatchBuilder(this.error);
         if (this._tag === 'Ok') throw new MatchOnOkError('matchErrorAsync');
