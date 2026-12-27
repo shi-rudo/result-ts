@@ -5,8 +5,9 @@ import { err, ok } from './result';
 
 function zipImpl<A, AE, B, BE>(left: Result<A, AE>, right: Result<B, BE>): Result<[A, B], AE | BE> {
     if (left.isErr()) return left as unknown as Result<[A, B], AE | BE>;
+    if (!left.isOk()) throw new InvalidResultStateError('zip');
     if (right.isErr()) return right as unknown as Result<[A, B], AE | BE>;
-    if (left.isOk() && right.isOk()) return ok<[A, B], AE | BE>([left.value, right.value]);
+    if (right.isOk()) return ok<[A, B], AE | BE>([left.value, right.value]);
     throw new InvalidResultStateError('zip');
 }
 

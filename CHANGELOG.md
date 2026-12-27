@@ -52,6 +52,8 @@
 
 ### Fixed
 
+- `sequence()`, `partition()`, `collectFirstOk()` and `collectAllErrors()` throw `InvalidResultStateError` for an input that is no `Result`, and the message names its index. They threw a raw `TypeError` without a code, for example for `JSON.parse` output. They now check each input with `isResult()`, as `sequenceRecord()` does, so a hand-written object with `isOk` and `isErr` is rejected too.
+- `zip()` throws `InvalidResultStateError` for an invalid left Result when the right one is an `Err`. It returned the `Err` before and hid the invalid input. `combine()` already threw.
 - `task()` passes an exception of the function that creates the generator to `onThrow`. The call rejected with it before, although `onThrow` maps every other exception.
 - `collectFirstOkAsync()` no longer ends the Node.js process when a started promise input rejects before the call awaits it. A promise input had a handler only once the loop awaited it. A rejection that arrived while the call awaited an earlier input, or after the call returned at the first `Ok`, at a non-Result value or at a throw, was an unhandled rejection, which ends Node.js by default. The call now attaches a handler to every native promise input when it starts, as `collectFirstOkParallelAsync()` already did, and the loop still collects the rejection as a failed attempt.
 - `sequenceRecord()` keeps the errors of every record in a union. The call read only the keys that all records share, so `{ card: Result<string, 'a'> } | { iban: Result<string, 'b'> }` gave the error type `never`.

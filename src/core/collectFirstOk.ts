@@ -1,6 +1,8 @@
 import type { Result } from './result';
 import { ok, err } from './result';
 import { InvalidResultStateError } from '../errors';
+import { describeValue } from '../describeValue';
+import { isResult } from './isResult';
 
 type OkValueOf<R> = R extends Result<infer T, any> ? T : never;
 type ErrValueOf<R> = R extends Result<any, infer E> ? E : never;
@@ -15,7 +17,12 @@ export function collectFirstOk<const Results extends readonly Result<any, any>[]
 ): Result<OkValueOf<Results[number]>, ErrValueOf<Results[number]>[]> {
     const errors: Array<ErrValueOf<Results[number]>> = [];
 
+    let index = 0;
     for (const result of results) {
+        if (!isResult(result)) {
+            throw new InvalidResultStateError('collectFirstOk', `input ${index} is ${describeValue(result)}, not a Result`);
+        }
+        index += 1;
         if (result.isOk()) {
             return ok<OkValueOf<Results[number]>, ErrValueOf<Results[number]>[]>(
                 result.value as OkValueOf<Results[number]>

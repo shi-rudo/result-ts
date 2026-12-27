@@ -14,6 +14,8 @@ import { sequence, sequenceRecord } from '@shirudo/result/collections';
 - `collectAllErrors(results)`: Return all values only if every Result is `Ok`; otherwise collect all errors.
 - `partition(results)`: Split Results into `[oks, errs]`.
 
+Every collection helper throws `InvalidResultStateError` for an input that is no `Result`, such as `JSON.parse` output.
+
 ```ts
 import { err, ok } from '@shirudo/result';
 import { collectAllErrors, sequenceRecord } from '@shirudo/result/collections';
