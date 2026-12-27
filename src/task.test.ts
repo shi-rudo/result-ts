@@ -247,6 +247,16 @@ describe('task (Do-Notation)', () => {
             }
         });
 
+        it('maps an exception of the function that creates the generator', async () => {
+            const out = await task((): Generator<never, number> => { throw 'no generator'; }, error => ({ mapped: error }));
+
+            expect(out).toEqual(err({ mapped: 'no generator' }));
+        });
+
+        it('rethrows an exception of the function that creates the generator without onThrow', async () => {
+            await expect(task((): Generator<never, number> => { throw 'no generator'; })).rejects.toBe('no generator');
+        });
+
         it('without onThrow, exceptions are rethrown', async () => {
             await expect(task(function* () {
                 yield* ok(1);

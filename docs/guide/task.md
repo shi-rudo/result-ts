@@ -46,7 +46,7 @@ const result = await task(
 );
 ```
 
-Exceptions thrown inside a `finally` block are mapped by `onThrow` as well.
+Exceptions thrown inside a `finally` block, or by the function that creates the generator, are mapped by `onThrow` as well.
 
 ## Cleanup in `finally` Blocks
 

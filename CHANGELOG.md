@@ -52,6 +52,7 @@
 
 ### Fixed
 
+- `task()` passes an exception of the function that creates the generator to `onThrow`. The call rejected with it before, although `onThrow` maps every other exception.
 - `collectFirstOkAsync()` no longer ends the Node.js process when a started promise input rejects before the call awaits it. A promise input had a handler only once the loop awaited it. A rejection that arrived while the call awaited an earlier input, or after the call returned at the first `Ok`, at a non-Result value or at a throw, was an unhandled rejection, which ends Node.js by default. The call now attaches a handler to every native promise input when it starts, as `collectFirstOkParallelAsync()` already did, and the loop still collects the rejection as a failed attempt.
 - `sequenceRecord()` keeps the errors of every record in a union. The call read only the keys that all records share, so `{ card: Result<string, 'a'> } | { iban: Result<string, 'b'> }` gave the error type `never`.
 - `sequenceRecord()` reads a getter that a class declares. The type of the result named the key, but the call skipped it, so an `Err` from the getter was lost and the result was an `Ok` without that key. An inherited property that holds no `Result` is still ignored.

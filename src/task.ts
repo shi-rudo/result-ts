@@ -54,7 +54,13 @@ export async function task<const Y, const R, EThrown>(
 ): Promise<Result<OkOfReturn<R>, ErrorOfYield<Y> | ErrOfReturn<R> | EThrown>> {
     type Out = Result<OkOfReturn<R>, ErrorOfYield<Y> | ErrOfReturn<R> | EThrown>;
 
-    const iterator = makeGenerator();
+    let iterator: AnyGenerator<Y, R, unknown>;
+    try {
+        iterator = makeGenerator();
+    } catch (caught) {
+        if (!onThrow) throw caught;
+        return err<ErrorOfYield<Y> | ErrOfReturn<R> | EThrown, OkOfReturn<R>>(onThrow(caught));
+    }
 
     const decide = (yielded: unknown): Decision<OkOfReturn<R>, ErrorOfYield<Y> | ErrOfReturn<R> | EThrown> => {
         if (!isResult(yielded)) {
