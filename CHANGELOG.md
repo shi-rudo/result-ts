@@ -17,6 +17,11 @@
 - The types `OperatorFunction` and `AsyncOperatorFunction`. No signature of the library used them.
 - The `.match()` method of a Result, deprecated in 1.0.0 as an alias of `.matchError()`. Use `.matchError()`, which returns the same builder, or `fold` for both states.
 
+### Added
+
+- `filter` and `filterAsync` join the error types of the source and of the error function, as `flatMap` does. A new error class in the error function did not compile. The error function gets the rejected value, and a type guard narrows the Ok type. In `filterAsync` only a synchronous guard narrows. An error function with an optional parameter now receives the rejected value there.
+- `flatten` accepts another error type on each level and returns `Result<T, E | F>`.
+
 ### Changed
 
 - `fromSerialized()` stays; the deprecation from 1.2.0 is withdrawn. The recommended replacement, a hand-written check of `_tag`, turns a broken payload such as `{ _tag: 'Nope' }` into `err(undefined)`, while `fromSerialized()` rejects it. It takes a `SerializedResult<T, E>`, and its error names the expected shape.

@@ -14,7 +14,7 @@ import { map, flatMapAsync } from '@shirudo/result/operators';
 | `mapErr(fn)` | Transform the `Err` value. |
 | `mapBoth(fnOk, fnErr)` | Transform both states. |
 | `flatMap(fn)` | Chain a function that returns a `Result`. |
-| `filter(predicate, errFn)` | Turn `Ok` into `Err` if the predicate fails. |
+| `filter(predicate, errFn)` | Turn `Ok` into `Err` if the predicate fails. `errFn` gets the rejected value. A type guard narrows the `Ok` type. |
 | `tap(observer)` | Run side effects without changing the Result. |
 | `recover(value)` | Convert `Err` to `Ok` with a default value. |
 | `recoverElse(fn)` | Convert `Err` to `Ok` using the error value. |
@@ -45,7 +45,7 @@ A combinator takes the Result as its first argument. Leave the Result out, and i
 | `or(right)` / `or(left, right)` | Return `left` if it is `Ok`; otherwise return `right`. |
 | `orElse(fn)` / `orElse(result, fn)` | Return the original `Ok`; otherwise call `fn(error)`. |
 | `swap(result)` | Swap `Ok<T>` and `Err<E>` into `Result<E, T>`. |
-| `flatten(result)` | Flatten `Result<Result<T, E>, E>` to `Result<T, E>`. |
+| `flatten(result)` | Flatten `Result<Result<T, F>, E>` to `Result<T, E \| F>`. |
 | `zip(right)` / `zip(left, right)` | Combine two `Ok` values into a tuple, short-circuiting on the first `Err`. |
 | `combine(right)` / `combine(left, right)` | Combine two Results and collect one or both errors in an array. |
 

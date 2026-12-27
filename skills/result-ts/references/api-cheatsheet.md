@@ -86,7 +86,7 @@ declare function findQuota(user: string): Result<number, { code: 'no-quota'; use
 const outcome = ok<string, { code: 'no-quota'; user: string }>('ada').pipe(
   flatMap(findQuota),                                // chain a Result-returning step
   map(quota => quota * 2),                           // transform the Ok value
-  filter(quota => quota > 0, () => ({ code: 'no-quota' as const, user: 'ada' })),
+  filter(quota => quota > 0, quota => ({ code: 'too-low' as const, user: 'ada', quota })), // joins its error type; a type guard narrows Ok
   tap({ ok: quota => console.log('quota', quota) }), // side effects; observer object with optional ok/err
   mapErr(error => `failed for ${error.user}`),       // transform the error
 );
