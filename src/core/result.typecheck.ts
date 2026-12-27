@@ -189,6 +189,9 @@ type FromSerializedKeepsTheTypesOfTheShape = Expect<
 // @ts-expect-error `.serialize()` does not exist, use `.toSerialized()`.
 okResult.serialize();
 
+// @ts-expect-error `.toUserFriendly()` does not exist, use `.fold()`.
+okResult.toUserFriendly();
+
 // @ts-expect-error `.match()` does not exist, use `.matchError()`.
 errResult.match();
 

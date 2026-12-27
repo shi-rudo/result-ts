@@ -7,6 +7,7 @@
 ### Removed
 
 - `.serialize()`, deprecated in 1.1.0. Use `.toSerialized()`. The shape changes from `{ isSuccess, data?, error? }` to `{ _tag: 'Ok', value } | { _tag: 'Err', error }`, so a receiver reads the state from `_tag`.
+- The `.toUserFriendly()` method. It copied `error.message` into its return value, so a response built from it could show a client the host name, path or query of an internal error. Its type was no discriminated union either: `data` stayed optional after a check of `isSuccess`. Use `.fold()` and map each error to a text that is safe for the client.
 - `unwrapOrDefault()`, deprecated in 1.1.0. Use `unwrapOr()`, which takes the same arguments.
 - `ERR_INVALID_STATE`, deprecated in 1.1.0. Use `ERR_INVALID_RESULT_STATE`, which holds the same string.
 - The operators `match`, `matchAsync`, `mapOr` and `mapOrElse`. `match` and `matchAsync` were identical to `fold` and `foldAsync`, and `mapOr` and `mapOrElse` computed the same value with positional arguments. Use `fold` and `foldAsync`.

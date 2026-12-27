@@ -1,6 +1,5 @@
 import { Pipeable } from './pipeable';
 import { AsyncErrorMatchBuilder, AsyncErrorToResultMatchBuilder, ErrorMatchBuilder, ErrorToResultMatchBuilder } from './matcher';
-import { describeErrorMessage } from '../describeValue';
 import { RESULT_BRAND } from './brand';
 import type { AnyResult, ErrMemberOf, ErrValueOf, OkMemberOf, OkValueOf } from './resultMembers';
 import { sequence } from './sequence';
@@ -201,18 +200,6 @@ abstract class ResultBase extends Pipeable {
         if (this._tag === 'Ok') return { _tag: 'Ok', value: this.value };
         if (this._tag === 'Err') return { _tag: 'Err', error: this.error };
         throw new InvalidResultStateError('Result.toSerialized');
-    }
-
-    /**
-     * Serializes the Result into a user-friendly format.
-     * Converts Errors to readable strings.
-     */
-    toUserFriendly<R extends AnyResult>(this: R): { isSuccess: boolean; data?: OkValueOf<R>; error?: string };
-    toUserFriendly(this: AnyResult): { isSuccess: boolean; data?: unknown; error?: string } {
-        if (this._tag === 'Ok') return { isSuccess: true, data: this.value };
-        if (this._tag !== 'Err') throw new InvalidResultStateError('Result.toUserFriendly');
-
-        return { isSuccess: false, error: describeErrorMessage(this.error) };
     }
 }
 

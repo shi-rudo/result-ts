@@ -332,8 +332,6 @@ import { fromSerialized, ok } from '@shirudo/result';
 const wire = ok(42).toSerialized();       // { _tag: 'Ok', value: 42 }
 const restored = fromSerialized(wire);
 console.log(restored.unwrapOr(0));        // 42
-
-const friendly = ok(42).toUserFriendly(); // { isSuccess: true, data: 42 }
 ```
 
 ## Error Classes
@@ -361,6 +359,7 @@ Codes: `ERR_UNWRAP_ON_ERR`, `ERR_UNWRAP_ERR_ON_OK`, `ERR_EXPECT_OK`, `ERR_EXPECT
 Version 2 removes these APIs. Replace each call in code written against 1.x as follows:
 
 - `serialize()`: use `toSerialized()`. The shape changes from `{ isSuccess, data?, error? }` to `{ _tag, value | error }`.
+- `toUserFriendly()`: use `fold()` and map each error to a text that is safe for the client. The method returned `error.message` unfiltered.
 - `unwrapOrDefault(result, value)`: use `unwrapOr(result, value)`.
 - `ERR_INVALID_STATE`: use `ERR_INVALID_RESULT_STATE`.
 - Instance `match()`: use `matchError()` (Err-only builder), or `fold` for both states.

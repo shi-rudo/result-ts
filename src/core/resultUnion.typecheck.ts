@@ -48,7 +48,6 @@ const methods = {
     toPromise: loaded.toPromise(),
     fold: loaded.fold(user => user.id, error => error.code),
     serialized: loaded.toSerialized(),
-    friendly: loaded.toUserFriendly(),
 };
 type MethodsReadEveryMemberOfTheUnion = Expect<Equal<typeof methods, {
     unwrap: User;
@@ -62,7 +61,6 @@ type MethodsReadEveryMemberOfTheUnion = Expect<Equal<typeof methods, {
     toPromise: Promise<User>;
     fold: number | 'NOT_FOUND' | 'FORBIDDEN';
     serialized: { readonly _tag: 'Ok'; readonly value: User } | { readonly _tag: 'Err'; readonly error: LoadError };
-    friendly: { isSuccess: boolean; data?: User; error?: string };
 }>>;
 
 const matched = loaded.matchError().when(NotFound, () => 1).when(Forbidden, () => 2).run();
