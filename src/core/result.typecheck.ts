@@ -257,3 +257,6 @@ void rootEntry.recoverWith;
 
 // @ts-expect-error `expectResult` does not exist, use `expectOk`.
 void rootEntry.expectResult;
+
+// @ts-expect-error `ResultTypeError` does not exist, use `ResultError`.
+void rootEntry.ResultTypeError;

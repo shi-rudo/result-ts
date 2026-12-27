@@ -73,10 +73,10 @@ export async function checkLibrary(lib) {
     expectEqual(failures, 'unwrap on Err', {
         name: unwrapError?.name,
         code: unwrapError?.code,
-        isTypeError: unwrapError instanceof TypeError,
+        isResultError: unwrapError instanceof lib.ResultError,
         isLibraryClass: unwrapError instanceof lib.UnwrapOnErrError,
         keepsCause: unwrapError?.cause === payload,
-    }, { name: 'UnwrapOnErrError', code: lib.ERR_UNWRAP_ON_ERR, isTypeError: true, isLibraryClass: true, keepsCause: true });
+    }, { name: 'UnwrapOnErrError', code: lib.ERR_UNWRAP_ON_ERR, isResultError: true, isLibraryClass: true, keepsCause: true });
 
     const wire = JSON.parse(JSON.stringify(ok({ id: 1 }).toSerialized()));
     expectEqual(failures, 'serialization round trip', lib.fromSerialized(wire).unwrap(), { id: 1 });

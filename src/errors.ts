@@ -40,26 +40,10 @@ const causeOf = (payload: unknown): { cause?: unknown } | undefined => (payload 
 const nameOf = (errorClass: Function): string =>
     Object.hasOwn(errorClass.prototype, 'name') ? errorClass.prototype.name : errorClass.name;
 
+/** The base class of every error that this library throws. */
 export class ResultError extends Error {
     static {
         this.prototype.name = 'ResultError';
-    }
-
-    readonly code: ResultErrorCode;
-    readonly context?: string;
-
-    constructor(message: string, code: ResultErrorCode, context?: string, options?: { cause?: unknown }) {
-        super(formatResultErrorMessage(code, message, context), options);
-        this.code = code;
-        this.context = context;
-        this.name = nameOf(new.target);
-        Object.setPrototypeOf(this, new.target.prototype);
-    }
-}
-
-export class ResultTypeError extends TypeError {
-    static {
-        this.prototype.name = 'ResultTypeError';
     }
 
     readonly code: ResultErrorCode;
@@ -86,7 +70,7 @@ export class InvalidResultStateError extends ResultError {
     }
 }
 
-export class TaskYieldNotResultError extends ResultTypeError {
+export class TaskYieldNotResultError extends ResultError {
     static {
         this.prototype.name = 'TaskYieldNotResultError';
     }
@@ -99,7 +83,7 @@ export class TaskYieldNotResultError extends ResultTypeError {
     }
 }
 
-export class MatchOnOkError extends ResultTypeError {
+export class MatchOnOkError extends ResultError {
     static {
         this.prototype.name = 'MatchOnOkError';
     }
@@ -109,7 +93,7 @@ export class MatchOnOkError extends ResultTypeError {
     }
 }
 
-export class MatchHandlerNotResultError extends ResultTypeError {
+export class MatchHandlerNotResultError extends ResultError {
     static {
         this.prototype.name = 'MatchHandlerNotResultError';
     }
@@ -124,7 +108,7 @@ export class MatchHandlerNotResultError extends ResultTypeError {
     }
 }
 
-export class MatchTagMissingHandlerError extends ResultTypeError {
+export class MatchTagMissingHandlerError extends ResultError {
     static {
         this.prototype.name = 'MatchTagMissingHandlerError';
     }
@@ -137,7 +121,7 @@ export class MatchTagMissingHandlerError extends ResultTypeError {
     }
 }
 
-export class UnwrapOnErrError extends ResultTypeError {
+export class UnwrapOnErrError extends ResultError {
     static {
         this.prototype.name = 'UnwrapOnErrError';
     }
@@ -150,7 +134,7 @@ export class UnwrapOnErrError extends ResultTypeError {
     }
 }
 
-export class UnwrapErrOnOkError extends ResultTypeError {
+export class UnwrapErrOnOkError extends ResultError {
     static {
         this.prototype.name = 'UnwrapErrOnOkError';
     }

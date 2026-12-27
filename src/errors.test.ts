@@ -10,7 +10,6 @@ import {
     MatchOnOkError,
     MatchTagMissingHandlerError,
     ResultError,
-    ResultTypeError,
     TaskYieldNotResultError,
     UnwrapErrOnOkError,
     UnwrapOnErrError,
@@ -69,8 +68,23 @@ describe('errors', () => {
     });
 
     it.each([
+        ['InvalidResultStateError', () => new InvalidResultStateError('map')],
+        ['TaskYieldNotResultError', () => new TaskYieldNotResultError(1)],
+        ['MatchOnOkError', () => new MatchOnOkError('matchError')],
+        ['MatchHandlerNotResultError', () => new MatchHandlerNotResultError('when', 1)],
+        ['MatchTagMissingHandlerError', () => new MatchTagMissingHandlerError('tag')],
+        ['UnwrapOnErrError', () => new UnwrapOnErrError('error')],
+        ['UnwrapErrOnOkError', () => new UnwrapErrOnOkError(1)],
+        ['ExpectOkError', () => new ExpectOkError('must be ok', 'error')],
+        ['ExpectErrError', () => new ExpectErrError('must be err', 1)],
+    ])('%s is a ResultError, so one instanceof check finds every library error', (_name, create) => {
+        const error = create();
+
+        expect(error).toBeInstanceOf(ResultError);
+    });
+
+    it.each([
         ['ResultError', ResultError, () => new ResultError('message', ERR_EXPECT_OK)],
-        ['ResultTypeError', ResultTypeError, () => new ResultTypeError('message', ERR_EXPECT_OK)],
         ['InvalidResultStateError', InvalidResultStateError, () => new InvalidResultStateError('map')],
         ['TaskYieldNotResultError', TaskYieldNotResultError, () => new TaskYieldNotResultError(1)],
         ['MatchOnOkError', MatchOnOkError, () => new MatchOnOkError('matchError')],
@@ -90,7 +104,6 @@ describe('errors', () => {
 
     it.each([
         ['ResultError', () => new (class DbError extends ResultError {})('message', ERR_EXPECT_OK), 'DbError'],
-        ['ResultTypeError', () => new (class ConfigError extends ResultTypeError {})('message', ERR_EXPECT_OK), 'ConfigError'],
         ['UnwrapOnErrError', () => new (class LoggedUnwrapError extends UnwrapOnErrError {})('error'), 'LoggedUnwrapError'],
     ] as const)('a subclass of %s outside the library reports its own name', (_parent, create, name) => {
         const error = create();
