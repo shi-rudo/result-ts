@@ -6,7 +6,7 @@ Two calling conventions exist, and mixing them up is the most common mistake:
 
 - **Curried operators** (from `@shirudo/result/operators`) take their configuration and return a function `Result => ...`. Use them inside `.pipe(...)` / `.pipeAsync(...)`: `map`, `mapErr`, `mapBoth`, `flatMap`, `tap`, `filter`, `fold`, `recover`, `recoverElse`, `tryCatch`, `tryMap`, and their `...Async` variants.
 - **Data-first utilities** take the `Result` as their first argument and are called directly, never inside a pipe: `unwrap`, `unwrapOr`, `unwrapOrElse`, `unwrapOrThrow`, `unwrapErr`, `expectOk`, `expectErr`, `contains`, `containsErr`, `isOk`, `isErr`, `toNullable`, `toPromise`, and all collection helpers.
-- **Combinators** work both ways: `and`, `or`, `orElse`, `zip` and `combine` take the `Result` first, or return a function for `.pipe(...)` when you leave it out. `swap` and `flatten` go into a pipe without a call.
+- **Combinators** work both ways: `and`, `or`, `orElse`, `orElseAsync`, `zip` and `combine` take the `Result` first, or return a function for `.pipe(...)` when you leave it out. `swap` and `flatten` go into a pipe without a call.
 
 ## Creating Results
 
@@ -238,6 +238,21 @@ const message = await ok<number, string>(1).pipeAsync(
     async email => `ok: ${email}`,
     async error => `failed: ${String(error)}`,
   ),
+);
+```
+
+A fallback that needs a promise uses `orElseAsync` (the callback returns a `Result`) or `recoverElseAsync` (the callback returns a value). `recoverElse(async ...)` would put the promise itself into the `Ok`.
+
+```typescript
+import { err, ok, type Result } from '@shirudo/result';
+import { orElseAsync, recoverElseAsync } from '@shirudo/result/operators';
+
+declare function readCache(key: string): Promise<Result<string, 'miss'>>;
+
+const loaded: Result<string, 'offline'> = err('offline');
+const text = await loaded.pipeAsync(
+  orElseAsync(() => readCache('page')),        // Result<string, 'miss'>
+  recoverElseAsync(async error => `no page: ${error}`), // Result<string, never>
 );
 ```
 

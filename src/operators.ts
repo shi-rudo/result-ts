@@ -15,12 +15,14 @@ export * from './core/flatMapAsync';
 export * from './core/tapAsync';
 export * from './core/filterAsync';
 export * from './core/foldAsync';
+export * from './core/recoverElseAsync';
 export * from './core/tryCatchAsync';
 export * from './core/tryMapAsync';
 
 export * from './core/and';
 export * from './core/or';
 export * from './core/orElse';
+export * from './core/orElseAsync';
 export * from './core/zip';
 export * from './core/swap';
 export * from './core/flatten';

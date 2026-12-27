@@ -34,6 +34,7 @@ Each async operator awaits its callbacks, so a callback can return a value or a 
 - `tryCatchAsync`
 - `tryMapAsync`
 - `foldAsync`
+- `recoverElseAsync`
 
 ## Combinators
 
@@ -44,6 +45,7 @@ A combinator takes the Result as its first argument. Leave the Result out, and i
 | `and(right)` / `and(left, right)` | Return `right` only if `left` is `Ok`. |
 | `or(right)` / `or(left, right)` | Return `left` if it is `Ok`; otherwise return `right`. |
 | `orElse(fn)` / `orElse(result, fn)` | Return the original `Ok`; otherwise call `fn(error)`. |
+| `orElseAsync(fn)` / `orElseAsync(result, fn)` | Like `orElse`, but awaits `fn`. |
 | `swap(result)` | Swap `Ok<T>` and `Err<E>` into `Result<E, T>`. |
 | `flatten(result)` | Flatten `Result<Result<T, F>, E>` to `Result<T, E \| F>`. |
 | `zip(right)` / `zip(left, right)` | Combine two `Ok` values into a tuple, short-circuiting on the first `Err`. |

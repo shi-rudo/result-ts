@@ -6,6 +6,8 @@ import {
     fromPromise,
     mapAsync,
     mapErrAsync,
+    orElseAsync,
+    recoverElseAsync,
     Result,
     tapAsync,
     tryCatchAsync,
@@ -51,6 +53,21 @@ type TryCatchAsyncAcceptsASynchronousFunction = Expect<Equal<typeof caught, Prom
 const triedMap = source.pipeAsync(tryMapAsync(value => value.toFixed(2), () => 'format' as const));
 type TryMapAsyncAcceptsASynchronousProjection = Expect<Equal<typeof triedMap, Promise<Result<string, 'parse' | 'format'>>>>;
 
+const fallbacks = {
+    orElse: source.pipeAsync(orElseAsync(async error => (error === 'parse' ? parse(0) : parseLater(1)))),
+    orElseSynchronous: source.pipeAsync(orElseAsync(() => parse(0))),
+    orElseDataFirst: orElseAsync(source, () => parseLater(0)),
+    recoverElse: source.pipeAsync(recoverElseAsync(async error => error)),
+    recoverElseSynchronous: source.pipeAsync(recoverElseAsync(() => null)),
+};
+type TheAsyncFallbacksUnwrapTheirCallback = Expect<Equal<typeof fallbacks, {
+    orElse: Promise<Result<number | string, 'range'>>;
+    orElseSynchronous: Promise<Result<number | string, 'range'>>;
+    orElseDataFirst: Promise<Result<number | string, 'range'>>;
+    recoverElse: Promise<Result<number | 'parse', never>>;
+    recoverElseSynchronous: Promise<Result<number | null, never>>;
+}>>;
+
 // A lazy query of a database library is often a `PromiseLike` without `catch` and `finally`.
 declare class Rows implements PromiseLike<string[]> {
     where(column: string): this;
@@ -70,6 +87,8 @@ const thenables = {
     tryCatchAsync: source.pipeAsync(tryCatchAsync(query, () => 'query' as const)),
     foldAsync: source.pipeAsync(foldAsync(query, query)),
     flatMapAsync: source.pipeAsync(flatMapAsync(queryResult)),
+    orElseAsync: source.pipeAsync(orElseAsync(queryResult)),
+    recoverElseAsync: source.pipeAsync(recoverElseAsync(query)),
     eitherBranch: source.pipeAsync(mapAsync(async () => (condition ? query() : 'cached' as const))),
     thunk: collectFirstOkAsync([queryResult]),
 };
@@ -80,6 +99,8 @@ type AsyncCallbacksUnwrapAThenable = Expect<Equal<typeof thenables, {
     tryCatchAsync: Promise<Result<string[], 'parse' | 'query'>>;
     foldAsync: Promise<string[]>;
     flatMapAsync: Promise<Result<string, 'parse' | 'range'>>;
+    orElseAsync: Promise<Result<number | string, 'range'>>;
+    recoverElseAsync: Promise<Result<number | string[], never>>;
     eitherBranch: Promise<Result<string[] | 'cached', 'parse'>>;
     thunk: Promise<Result<string, unknown[]>>;
 }>>;
