@@ -20,6 +20,7 @@
 ### Added
 
 - `filter` and `filterAsync` join the error types of the source and of the error function, as `flatMap` does. A new error class in the error function did not compile. The error function gets the rejected value, and a type guard narrows the Ok type. In `filterAsync` only a synchronous guard narrows. An error function with an optional parameter now receives the rejected value there.
+- `fromPromise()` accepts a `PromiseLike`, such as the lazy query of a database library, and the callback of `Result.tryAsync()` can return a `PromiseLike` or a plain value. Both calls awaited such a value already, but the types rejected it.
 - `flatten` accepts another error type on each level and returns `Result<T, E | F>`.
 
 ### Changed

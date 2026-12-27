@@ -71,6 +71,11 @@ describe('Result class', () => {
                 )).resolves.toEqual(err('mapped: boom'));
             });
 
+            it('catches an exception that a synchronous callback of Result.tryAsync throws', async () => {
+                await expect(Result.tryAsync(() => 42)).resolves.toEqual(ok(42));
+                await expect(Result.tryAsync((): number => { throw 'boom'; })).resolves.toEqual(err('boom'));
+            });
+
             it('preserves rejected values when Result.tryAsync has no mapper', async () => {
                 const original = new Error('boom');
 

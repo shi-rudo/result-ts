@@ -3,9 +3,10 @@ import {
     filterAsync,
     flatMapAsync,
     foldAsync,
+    fromPromise,
     mapAsync,
     mapErrAsync,
-    type Result,
+    Result,
     tapAsync,
     tryCatchAsync,
     tryMapAsync,
@@ -82,6 +83,32 @@ type AsyncCallbacksUnwrapAThenable = Expect<Equal<typeof thenables, {
     eitherBranch: Promise<Result<string[] | 'cached', 'parse'>>;
     thunk: Promise<Result<string, unknown[]>>;
 }>>;
+
+const converted = {
+    fromPromise: fromPromise(query()),
+    fromPromiseMapped: Result.fromPromise(query(), () => 'query' as const),
+    tryAsync: Result.tryAsync(query),
+    tryAsyncMapped: Result.tryAsync(query, () => 'query' as const),
+    tryAsyncSynchronous: Result.tryAsync(() => 1),
+    tryAsyncEitherBranch: Result.tryAsync(() => (condition ? query() : null)),
+    tryAsyncThrows: Result.tryAsync(async () => { throw new Error('boom'); }),
+};
+type TheConversionsUnwrapAThenable = Expect<Equal<typeof converted, {
+    fromPromise: Promise<Result<string[], unknown>>;
+    fromPromiseMapped: Promise<Result<string[], 'query'>>;
+    tryAsync: Promise<Result<string[], unknown>>;
+    tryAsyncMapped: Promise<Result<string[], 'query'>>;
+    tryAsyncSynchronous: Promise<Result<number, unknown>>;
+    tryAsyncEitherBranch: Promise<Result<string[] | null, unknown>>;
+    tryAsyncThrows: Promise<Result<never, unknown>>;
+}>>;
+
+// @ts-expect-error a plain value is no promise, use `ok(value)`.
+fromPromise(1);
+
+export function convertLater<T>(load: () => Promise<T>): Promise<Result<T, unknown>> {
+    return Result.tryAsync(load);
+}
 
 declare const failed: Result<number, Error>;
 if (!failed.isErr()) throw new Error('expected Err');

@@ -8,10 +8,10 @@
 - `Result.ok(value)` / `Result.err(error)`: Static factory variants.
 - `Result.try(fn, errorMapper?)`: Execute a synchronous function and catch exceptions as `Err`. Without `errorMapper` the error is `unknown`.
 - `Result.fromThrowable(fn, errorMapper?)`: Wrap a throwing function and return a function that produces `Result`.
-- `Result.tryAsync(fn, errorMapper?)`: Execute an async function and catch rejections as `Err`.
+- `Result.tryAsync(fn, errorMapper?)`: Execute a function, await its return value, and catch exceptions and rejections as `Err`.
 - `Result.fromNullable(value, fallback)`: Convert `null | undefined` to `Err`.
 - `fromSerialized(data)`: Rebuild a Result from the shape that `.toSerialized()` returns. It checks the envelope, not the payload, so validate foreign payloads first. It throws `InvalidResultStateError` for data in another shape.
-- `Result.fromPromise(promise, errorMapper?)`: Convert a promise to `Promise<Result>`. Rejections become `Err`; exceptions thrown by `errorMapper` are rethrown.
+- `Result.fromPromise(promise, errorMapper?)`: Convert a promise, or another thenable such as a lazy database query, to `Promise<Result>`. Rejections become `Err`; exceptions thrown by `errorMapper` are rethrown.
 - `Result.sequence(results)`: Convert a tuple or array of Results into a Result of values.
 - `Result.combine(left, right)`: Combine two Results and collect one or both errors in an array.
 - `.toPromise()`: Convert `Ok` to a resolved promise and `Err` to a rejected promise.

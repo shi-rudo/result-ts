@@ -39,6 +39,20 @@ describe('fromPromise', () => {
         });
     });
 
+    describe('thenables', () => {
+        it('returns Ok with the value of a thenable that is no Promise', async () => {
+            const query: PromiseLike<string[]> = { then: (onFulfilled, onRejected) => Promise.resolve(['row']).then(onFulfilled, onRejected) };
+
+            await expect(fromPromise(query)).resolves.toEqual(ok(['row']));
+        });
+
+        it('returns Err with the reason of a thenable that rejects', async () => {
+            const query: PromiseLike<string[]> = { then: (onFulfilled, onRejected) => Promise.reject('offline').then(onFulfilled, onRejected) };
+
+            await expect(fromPromise(query)).resolves.toEqual(err('offline'));
+        });
+    });
+
     describe('rejected Promises', () => {
         it('returns Err for immediately rejected Promise', async () => {
             const promise = Promise.reject('error message');

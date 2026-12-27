@@ -1,4 +1,4 @@
-import { Pipeable } from './pipeable';
+import { Pipeable, type Awaitable } from './pipeable';
 import { AsyncErrorMatchBuilder, AsyncErrorToResultMatchBuilder, ErrorMatchBuilder, ErrorToResultMatchBuilder } from './matcher';
 import { RESULT_BRAND } from './brand';
 import type { AnyResult, ErrMemberOf, ErrOnlyResult, ErrValueOf, OkMemberOf, OkValueOf } from './resultMembers';
@@ -15,7 +15,7 @@ import {
 
 // --- 1. Helper Types ---
 
-export type { Awaitable } from './pipeable';
+export type { Awaitable };
 
 // --- 2. Result Types ---
 
@@ -263,9 +263,9 @@ export function fromNullable<T, E>(value: T, error: E): Result<NonNullable<T>, E
     return ok<NonNullable<T>, E>(value as NonNullable<T>);
 }
 
-export function fromPromise<T>(promise: Promise<T>): Promise<Result<T, unknown>>;
-export function fromPromise<T, E>(promise: Promise<T>, errorMapper: (error: unknown) => E): Promise<Result<T, E>>;
-export async function fromPromise<T, E>(promise: Promise<T>, errorMapper?: (error: unknown) => E): Promise<Result<T, E>> {
+export function fromPromise<T>(promise: PromiseLike<T>): Promise<Result<T, unknown>>;
+export function fromPromise<T, E>(promise: PromiseLike<T>, errorMapper: (error: unknown) => E): Promise<Result<T, E>>;
+export async function fromPromise<T, E>(promise: PromiseLike<T>, errorMapper?: (error: unknown) => E): Promise<Result<T, E>> {
     try {
         const value = await promise;
         return ok(value);
@@ -294,9 +294,9 @@ export function fromThrowable<const Args extends readonly unknown[], T, E>(
     };
 }
 
-export async function tryAsync<T>(fn: () => Promise<T>): Promise<Result<T, unknown>>;
-export async function tryAsync<T, E>(fn: () => Promise<T>, errorMapper: (error: unknown) => E): Promise<Result<T, E>>;
-export async function tryAsync<T, E>(fn: () => Promise<T>, errorMapper?: (error: unknown) => E): Promise<Result<T, E>> {
+export async function tryAsync<T>(fn: () => Awaitable<T>): Promise<Result<T, unknown>>;
+export async function tryAsync<T, E>(fn: () => Awaitable<T>, errorMapper: (error: unknown) => E): Promise<Result<T, E>>;
+export async function tryAsync<T, E>(fn: () => Awaitable<T>, errorMapper?: (error: unknown) => E): Promise<Result<T, E>> {
     try {
         return ok<T, E>(await fn());
     } catch (error) {
