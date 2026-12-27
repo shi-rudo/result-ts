@@ -260,3 +260,9 @@ void rootEntry.expectResult;
 
 // @ts-expect-error `ResultTypeError` does not exist, use `ResultError`.
 void rootEntry.ResultTypeError;
+
+// @ts-expect-error `OperatorFunction` does not exist, write the function type.
+void (null as unknown as rootEntry.OperatorFunction<number, string, number>);
+
+// @ts-expect-error `AsyncOperatorFunction` does not exist, write the function type.
+void (null as unknown as rootEntry.AsyncOperatorFunction<number, string, number>);

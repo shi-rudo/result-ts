@@ -15,10 +15,7 @@ import {
 
 // --- 1. Helper Types ---
 
-// An operator is a function that takes a Result and returns something else.
-export type OperatorFunction<T, E, R> = (input: Result<T, E>) => R;
 export type { Awaitable } from './pipeable';
-export type AsyncOperatorFunction<T, E, R> = (input: Result<T, E>) => Promise<R>;
 
 // --- 2. Result Types ---
 

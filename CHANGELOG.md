@@ -14,6 +14,7 @@
 - The aliases `bimap`, `all`, `Result.all` and `gen`. Use `mapBoth`, `sequence`, `Result.sequence` and `task`.
 - The aliases `tryFn` and `Result.is`. Use `Result.try` and `isResult`. Each was a second name for one function, while the name table promises one name per concept.
 - `ResultTypeError`. Every library error now extends `ResultError`, so one `error instanceof ResultError` check finds them all. Before, `unwrap()` and `expect()` threw errors without a common base class: one extended `TypeError`, the other `ResultError`. `error instanceof TypeError` is no longer true for `TaskYieldNotResultError`, `MatchOnOkError`, `MatchHandlerNotResultError`, `MatchTagMissingHandlerError`, `UnwrapOnErrError` and `UnwrapErrOnOkError`. Names and codes are unchanged.
+- The types `OperatorFunction` and `AsyncOperatorFunction`. No signature of the library used them.
 - The `.match()` method of a Result, deprecated in 1.0.0 as an alias of `.matchError()`. Use `.matchError()`, which returns the same builder, or `fold` for both states.
 
 ### Changed
