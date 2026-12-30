@@ -12,8 +12,8 @@ describe('isResult', () => {
     });
 
     it('brands Ok and Err with a stable non-enumerable symbol on the shared prototype', () => {
-        const okResult = ok(1) as Record<PropertyKey, unknown>;
-        const errResult = err('boom') as Record<PropertyKey, unknown>;
+        const okResult = ok(1) as unknown as Record<PropertyKey, unknown>;
+        const errResult = err('boom') as unknown as Record<PropertyKey, unknown>;
 
         expect(okResult[RESULT_BRAND]).toBe(true);
         expect(errResult[RESULT_BRAND]).toBe(true);

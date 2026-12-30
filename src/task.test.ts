@@ -900,9 +900,9 @@ describe('task() when a finally block completes the generator itself', () => {
         const attempts: Generator<Result<number, string>, void, unknown> = {
             next: () => ({ done: false, value: err('failed') }),
             return: () => ({ done: true, value: undefined }),
-            throw: error => { throw error; },
+            throw: (error: unknown) => { throw error; },
             [Symbol.iterator]() { return this; },
-        } as Generator<Result<number, string>, void, unknown>;
+        } as unknown as Generator<Result<number, string>, void, unknown>;
 
         const result = await task(function* () {
             try {
