@@ -1,5 +1,11 @@
 # Changelog
 
+## 2.0.1 - Unreleased
+
+### Fixed
+
+- `collectFirstOkAsync()`, `collectFirstOkParallelAsync()`, `task()` and `.matchErrorToResult()` no longer let a native promise end the Node.js process under zone.js. zone.js replaces the global `Promise`, and the `then` of that class throws for a native promise, such as the one an async function returns. A late rejection of an input that the call no longer reads was therefore an unhandled rejection.
+
 ## 2.0.0 - 2026-12-30
 
 `docs/migration/v2.md` lists every breaking change with its replacement.

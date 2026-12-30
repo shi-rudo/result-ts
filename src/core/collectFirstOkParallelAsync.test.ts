@@ -21,6 +21,14 @@ function deferred<T>(): Deferred<T> {
     return { promise, resolve, reject };
 }
 
+// zone.js replaces the global Promise with a class whose `then` rejects a
+// native promise, while async functions keep returning native promises.
+class PromiseReplacement {
+    then(): never {
+        throw new TypeError('not a replaced promise');
+    }
+}
+
 describe('collectFirstOkParallelAsync', () => {
     it('returns the first Ok by completion time (race)', async () => {
         const p1 = deferred<Result<number, string>>();
@@ -215,6 +223,22 @@ describe('collectFirstOkParallelAsync', () => {
         await expect(
             collectFirstOkParallelAsync([() => { throw bug; }, late.promise] as const),
         ).rejects.toBe(bug);
+        late.reject('late rejection');
+
+        await new Promise(resolve => setTimeout(resolve, 0));
+        process.removeListener('unhandledRejection', unhandled);
+        expect(unhandled).not.toHaveBeenCalled();
+    });
+
+    it('handles the late rejection of a native promise after a library replaced the global Promise', async () => {
+        const late = deferred<Result<number, string>>();
+        const unhandled = vi.fn();
+        process.once('unhandledRejection', unhandled);
+
+        vi.stubGlobal('Promise', PromiseReplacement);
+        const call = collectFirstOkParallelAsync([late.promise, () => { throw new Error('thunk bug'); }]);
+        vi.unstubAllGlobals();
+        await expect(call).rejects.toThrow('thunk bug');
         late.reject('late rejection');
 
         await new Promise(resolve => setTimeout(resolve, 0));
