@@ -28,6 +28,43 @@ describe('errors', () => {
         expect(error.message).toBe('ERR_INVALID_RESULT_STATE: Result is neither Ok nor Err (context: map)');
     });
 
+    it.each([
+        [
+            new InvalidResultStateError(),
+            'ERR_INVALID_RESULT_STATE',
+            'Result is neither Ok nor Err',
+        ],
+        [
+            new TaskYieldNotResultError(1),
+            'ERR_TASK_YIELD_NOT_RESULT',
+            'task() expected yielded values to be Result. Use `yield*` on a Result.',
+        ],
+        [
+            new MatchOnOkError('matchError'),
+            'ERR_MATCH_ON_OK',
+            'matchError() can only be called on Err results. Use `if (result.isErr()) { ... }` first.',
+        ],
+        [
+            new MatchHandlerNotResultError('when', 1),
+            'ERR_MATCH_HANDLER_NOT_RESULT',
+            'matchErrorToResult().when() handlers must return a Result. Wrap values with ok(...) or err(...).',
+        ],
+        [
+            new MatchTagMissingHandlerError('network'),
+            'ERR_MATCH_TAG_MISSING_HANDLER',
+            'matchTag() has no handler for tag "network".',
+        ],
+        [new UnwrapOnErrError('boom'), 'ERR_UNWRAP_ON_ERR', 'Called unwrap() on Err: boom'],
+        [new UnwrapErrOnOkError(1), 'ERR_UNWRAP_ERR_ON_OK', 'Called unwrapErr() on Ok: 1'],
+        [new ExpectOkError('must be ok', 'boom'), 'ERR_EXPECT_OK', 'must be ok: boom'],
+        [new ExpectOkError('must be ok'), 'ERR_EXPECT_OK', 'must be ok'],
+        [new ExpectErrError('must be err', 1), 'ERR_EXPECT_ERR', 'must be err: 1'],
+        [new ExpectErrError('must be err'), 'ERR_EXPECT_ERR', 'must be err'],
+    ])('%s has a stable code and states the problem', (error, code, message) => {
+        expect(error.code).toBe(code);
+        expect(error.message).toBe(`${code}: ${message}`);
+    });
+
     it('reports what the throw site observed and keeps the code', () => {
         const error = new InvalidResultStateError('sequenceRecord', 'received an array; use sequence() for a list');
 

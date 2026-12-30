@@ -8,6 +8,7 @@ describe('mapErr', () => {
     it('leaves Ok unchanged', () => {
         const result = ok(42);
         const mapped = result.pipe(mapErr(e => `mapped: ${e}`));
+        expect(mapped).toBe(result);
         expect(mapped.isOk()).toBe(true);
         if (mapped.isOk()) {
             expect(mapped.value).toBe(42);

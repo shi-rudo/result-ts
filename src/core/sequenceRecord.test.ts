@@ -70,6 +70,18 @@ describe('sequenceRecord', () => {
         }
     });
 
+    it('sequences a record without a prototype', () => {
+        const record: Record<string, Result<number, never>> = Object.assign(Object.create(null), { a: ok(1) });
+
+        expect(sequenceRecord(record).unwrap()).toEqual({ a: 1 });
+    });
+
+    it('returns ordinary properties that a caller can assign and delete', () => {
+        const value = sequenceRecord({ a: ok(1) }).unwrap();
+
+        expect(Object.getOwnPropertyDescriptor(value, 'a')).toEqual({ value: 1, enumerable: true, writable: true, configurable: true });
+    });
+
     it('short-circuits on first Err', () => {
         const result = sequenceRecord({ a: ok(1), b: Result.err('boom'), c: ok(3) } as const);
         expect(result.isErr()).toBe(true);

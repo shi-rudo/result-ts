@@ -35,18 +35,30 @@ describe('tapAsync', () => {
         expect(callback).toHaveBeenCalledWith(21);
     });
 
-    it('waits for async callbacks', async () => {
-        let called = false;
-        const callback = vi.fn(async () => {
-            await Promise.resolve();
-            called = true;
-        });
+    it.each([
+        ['ok', ok<number, string>(42)],
+        ['err', err<string, number>('error')],
+    ])('waits until the async %s callback is done', async (_state, source) => {
+        const events: string[] = [];
+        const callback = async (): Promise<void> => {
+            await new Promise(resolve => setTimeout(resolve, 0));
+            events.push('callback done');
+        };
 
-        const result = ok(42);
-        await result.pipeAsync(tapAsync({ ok: callback }));
+        await tapAsync<number, string>({ ok: callback, err: callback })(source);
+        events.push('tapAsync done');
 
-        expect(called).toBe(true);
-        expect(callback).toHaveBeenCalledWith(42);
+        expect(events).toEqual(['callback done', 'tapAsync done']);
+    });
+
+    it.each([
+        ['ok', ok<number, string>(42)],
+        ['err', err<string, number>('error')],
+    ])('rejects when the async %s callback rejects', async (_state, source) => {
+        const failure = new Error('audit log is down');
+        const callback = async (): Promise<void> => { throw failure; };
+
+        await expect(tapAsync<number, string>({ ok: callback, err: callback })(source)).rejects.toBe(failure);
     });
 
     it('works in async pipe chains', async () => {

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { err, ok } from './result';
+import { err, ok, type Result } from './result';
 import { collectAllErrors } from './collectAllErrors';
 
 describe('collectAllErrors', () => {
@@ -21,7 +21,7 @@ describe('collectAllErrors', () => {
     });
 
     it('returns Ok([]) for empty input', () => {
-        const out = collectAllErrors<number, string>([]);
+        const out = collectAllErrors([] as Result<number, string>[]);
         expect(out.isOk()).toBe(true);
         if (out.isOk()) {
             expect(out.value).toEqual([]);

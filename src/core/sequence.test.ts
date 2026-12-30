@@ -19,7 +19,7 @@ describe('sequence', () => {
     });
 
     it('returns Ok([]) for empty input', () => {
-        const out = sequence<number, string>([]);
+        const out = sequence([] as Result<number, string>[]);
         expect(out.isOk()).toBe(true);
         if (out.isOk()) {
             expect(out.value).toEqual([]);

@@ -882,6 +882,26 @@ describe('task() when a finally block completes the generator itself', () => {
         expect(result.unwrapErr()).toBe('cleanup rejected');
     });
 
+    it('waits for the cleanup of an async generator after an Err in finally', async () => {
+        const events: string[] = [];
+
+        const result = await task(async function* () {
+            try {
+                yield* err('failed');
+            } finally {
+                try {
+                    yield* err('cleanup failed');
+                } finally {
+                    await new Promise(resolve => setTimeout(resolve, 0));
+                    events.push('released');
+                }
+            }
+        });
+
+        expect(result.unwrapErr()).toBe('cleanup failed');
+        expect(events).toEqual(['released']);
+    });
+
     it('keeps the pending Err when finally returns without a value', async () => {
         const result = await task(function* () {
             try {
@@ -900,9 +920,9 @@ describe('task() when a finally block completes the generator itself', () => {
         const attempts: Generator<Result<number, string>, void, unknown> = {
             next: () => ({ done: false, value: err('failed') }),
             return: () => ({ done: true, value: undefined }),
-            throw: error => { throw error; },
+            throw: (error: unknown) => { throw error; },
             [Symbol.iterator]() { return this; },
-        } as Generator<Result<number, string>, void, unknown>;
+        } as unknown as Generator<Result<number, string>, void, unknown>;
 
         const result = await task(function* () {
             try {

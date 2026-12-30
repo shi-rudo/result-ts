@@ -10,14 +10,18 @@ import {
 import { Result, err, ok } from './result';
 import { ERR_MATCH_HANDLER_NOT_RESULT, ERR_MATCH_TAG_MISSING_HANDLER, InvalidResultStateError, MatchHandlerNotResultError, MatchTagMissingHandlerError } from '../errors';
 
-class IOError extends Error { }
-class ParseError extends Error { }
-class ValidationError extends Error { }
-class UnknownError extends Error { }
+// Classes of the same shape count as one case, so each class has its own member.
+class IOError extends Error { declare private readonly ioError: void; }
+class ParseError extends Error { declare private readonly parseError: void; }
+class ValidationError extends Error { declare private readonly validationError: void; }
+class UnknownError extends Error { declare private readonly unknownError: void; }
 
 type TaggedError =
     | { readonly type: 'network'; readonly retryAfter: number }
     | { readonly type: 'validation'; readonly field: string };
+
+// `Mock` drops the type predicate of the function that it wraps.
+const spyOnGuard = <E, A extends E>(guard: (error: E) => error is A): typeof guard => vi.fn(guard) as unknown as typeof guard;
 
 // The types reject an Err-only matcher on a Result that can be an Ok.
 const okFromUntypedCaller = <E>(): Result<never, E> => ok(1) as unknown as Result<never, E>;
@@ -76,7 +80,7 @@ describe('Result.matchError()', () => {
 
         if (!result.isErr()) throw new Error('expected Err');
 
-        const guard = vi.fn((error: Error): error is ValidationError => error instanceof ValidationError);
+        const guard = spyOnGuard((error: Error): error is ValidationError => error instanceof ValidationError);
         const handler = vi.fn((error: ValidationError) => `invalid:${error.message}`);
         const otherwise = vi.fn((error: Error) => `fallback:${error.message}`);
 
@@ -107,7 +111,7 @@ describe('Result.matchError()', () => {
 
         if (!result.isErr()) throw new Error('expected Err');
 
-        const guard = vi.fn((error: IOError | TaggedError): error is IOError => error instanceof IOError);
+        const guard = spyOnGuard((error: IOError | TaggedError): error is IOError => error instanceof IOError);
         const guarded = vi.fn(() => 'guarded');
         const tagged = vi.fn(() => 'tagged');
 
@@ -115,7 +119,7 @@ describe('Result.matchError()', () => {
             .matchError()
             .whenGuard(guard, guarded)
             .whenTag('type', 'validation', tagged)
-            .otherwise(error => `fallback:${String('type' in error ? error.type : error.message)}`);
+            .otherwise(error => `fallback:${error.type}`);
 
         expect(guard).toHaveBeenCalledWith(result.error);
         expect(guarded).not.toHaveBeenCalled();
@@ -124,7 +128,7 @@ describe('Result.matchError()', () => {
     });
 
     it('skips further when-calls after first match', () => {
-        const result: Result<number, ValidationError> = Result.err(new ValidationError('bad'));
+        const result: Result<number, Error> = Result.err(new ValidationError('bad'));
 
         if (!result.isErr()) throw new Error('expected Err');
 
@@ -143,11 +147,11 @@ describe('Result.matchError()', () => {
     });
 
     it('skips guarded and tagged handlers after first match', () => {
-        const result: Result<number, ValidationError | TaggedError> = Result.err(new ValidationError('bad'));
+        const result: Result<number, Error | TaggedError> = Result.err(new ValidationError('bad'));
 
         if (!result.isErr()) throw new Error('expected Err');
 
-        const guard = vi.fn((error: ValidationError | TaggedError): error is ValidationError => error instanceof ValidationError);
+        const guard = spyOnGuard((error: Error | TaggedError): error is ValidationError => error instanceof ValidationError);
         const guarded = vi.fn(() => 'guarded');
         const tagged = vi.fn(() => 'tagged');
 
@@ -202,7 +206,7 @@ describe('matchTag()', () => {
         let caught: unknown;
         try {
             matchTag(result, 'type', {
-                validation: error => `field:${error.field}`,
+                validation: () => 'field',
             } as never);
         } catch (error) {
             caught = error;
@@ -254,7 +258,7 @@ describe('Result.matchErrorToResult()', () => {
 
     it('does not call otherwise when Source is Ok', () => {
         const result: Result<number, IOError | ParseError> = ok<number, IOError | ParseError>(1);
-        const otherwise = vi.fn(() => new UnknownError('nope'));
+        const otherwise = vi.fn(() => err(new UnknownError('nope')));
 
         const out = result.matchErrorToResult().when(IOError, () => ok(2)).otherwise(otherwise);
 
@@ -301,7 +305,7 @@ describe('Result.matchErrorToResult()', () => {
 
     it('throws when a guarded handler returns a non-Result value', () => {
         const result: Result<number, ValidationError> = Result.err(new ValidationError('bad'));
-        const guard = vi.fn((error: Error): error is ValidationError => error instanceof ValidationError);
+        const guard = spyOnGuard((error: Error): error is ValidationError => error instanceof ValidationError);
 
         const out = () => result
             .matchErrorToResult()
@@ -338,7 +342,7 @@ describe('Result.matchErrorToResult()', () => {
 
     it('skips whenGuard when Source is Ok', () => {
         const result = ok<number, ValidationError>(1);
-        const guard = vi.fn((error: ValidationError): error is ValidationError => error instanceof ValidationError);
+        const guard = spyOnGuard((error: ValidationError): error is ValidationError => error instanceof ValidationError);
         const handler = vi.fn(() => ok(2));
 
         const out = result
@@ -355,7 +359,7 @@ describe('Result.matchErrorToResult()', () => {
     });
 
     it('throws when otherwise returns a non-Result value', () => {
-        const result: Result<number, ParseError> = Result.err(new ParseError('parse'));
+        const result: Result<number, IOError | ParseError> = Result.err(new ParseError('parse'));
 
         const out = () => result
             .matchErrorToResult()
@@ -391,7 +395,7 @@ describe('Result.matchErrorToResult()', () => {
     });
 
     it('run() throws if no resolution is present', () => {
-        const result: Result<number, ValidationError> = Result.err(new ValidationError('bad'));
+        const result: Result<number, IOError | ValidationError> = Result.err(new ValidationError('bad'));
 
         const builder = result
             .matchErrorToResult()
@@ -404,7 +408,7 @@ describe('Result.matchErrorToResult()', () => {
 
     it('falls through non-matching guarded and tagged handlers to otherwise()', () => {
         const result: Result<number, TaggedError | IOError> = Result.err({ type: 'network', retryAfter: 30 });
-        const guard = vi.fn((error: TaggedError | IOError): error is IOError => error instanceof IOError);
+        const guard = spyOnGuard((error: TaggedError | IOError): error is IOError => error instanceof IOError);
         const guarded = vi.fn(() => ok(1));
         const tagged = vi.fn(() => ok(2));
 
@@ -454,7 +458,7 @@ describe('Result.matchErrorAsync()', () => {
 
         if (!result.isErr()) throw new Error('expected Err');
 
-        const guard = vi.fn((error: IOError | TaggedError): error is IOError => error instanceof IOError);
+        const guard = spyOnGuard((error: IOError | TaggedError): error is IOError => error instanceof IOError);
         const guarded = vi.fn(async () => 'guarded');
         const tagged = vi.fn(async (error: Extract<TaggedError, { type: 'validation' }>) => `tag:${error.field}`);
         const otherwise = vi.fn(async () => 'fallback');
@@ -473,7 +477,7 @@ describe('Result.matchErrorAsync()', () => {
     });
 
     it('supports matching async guarded handlers', async () => {
-        const result: Result<number, IOError | ValidationError> = Result.err(new ValidationError('bad'));
+        const result: Result<number, ValidationError> = Result.err(new ValidationError('bad'));
 
         if (!result.isErr()) throw new Error('expected Err');
 
@@ -489,11 +493,11 @@ describe('Result.matchErrorAsync()', () => {
     });
 
     it('skips async guard and tag handlers after a prior match', async () => {
-        const result: Result<number, IOError | TaggedError> = Result.err(new IOError('io'));
+        const result: Result<number, Error | TaggedError> = Result.err(new IOError('io'));
 
         if (!result.isErr()) throw new Error('expected Err');
 
-        const guard = vi.fn((error: IOError | TaggedError): error is IOError => error instanceof IOError);
+        const guard = spyOnGuard((error: Error | TaggedError): error is IOError => error instanceof IOError);
         const guarded = vi.fn(async () => 'guarded');
         const tagged = vi.fn(async () => 'tagged');
 
@@ -512,7 +516,7 @@ describe('Result.matchErrorAsync()', () => {
     });
 
     it('uses async otherwise when no handler matches', async () => {
-        const result: Result<number, IOError | ValidationError> = Result.err(new UnknownError('nope'));
+        const result: Result<number, IOError | ValidationError | UnknownError> = Result.err(new UnknownError('nope'));
 
         if (!result.isErr()) throw new Error('expected Err');
 
@@ -568,7 +572,7 @@ describe('Result.matchErrorToResultAsync()', () => {
 
     it('supports async whenGuard and whenTag fallthrough', async () => {
         const result: Result<number, TaggedError | IOError> = Result.err({ type: 'validation', field: 'email' });
-        const guard = vi.fn((error: TaggedError | IOError): error is IOError => error instanceof IOError);
+        const guard = spyOnGuard((error: TaggedError | IOError): error is IOError => error instanceof IOError);
         const guarded = vi.fn(async () => ok(1));
         const tagged = vi.fn(async (error: Extract<TaggedError, { type: 'validation' }>) => ok(error.field.length));
 
@@ -579,15 +583,15 @@ describe('Result.matchErrorToResultAsync()', () => {
             .whenTag('type', 'validation', tagged)
             .run();
 
-        expect(guard).toHaveBeenCalledWith(result.error);
+        expect(guard).toHaveBeenCalledWith(result.unwrapErr());
         expect(guarded).not.toHaveBeenCalled();
-        expect(tagged).toHaveBeenCalledWith(result.error);
+        expect(tagged).toHaveBeenCalledWith(result.unwrapErr());
         expect(out).toEqual(ok(5));
     });
 
     it('skips async guarded and tagged Result handlers after source is already resolved', async () => {
         const result: Result<number, TaggedError | IOError> = ok(1);
-        const guard = vi.fn((error: TaggedError | IOError): error is IOError => error instanceof IOError);
+        const guard = spyOnGuard((error: TaggedError | IOError): error is IOError => error instanceof IOError);
         const guarded = vi.fn(async () => ok(2));
         const tagged = vi.fn(async () => ok(3));
 
@@ -595,6 +599,7 @@ describe('Result.matchErrorToResultAsync()', () => {
             .matchErrorToResultAsync()
             .whenGuard(guard, guarded)
             .whenTag('type', 'network', tagged)
+            .whenTag('type', 'validation', tagged)
             .run();
 
         expect(guard).not.toHaveBeenCalled();
@@ -634,7 +639,7 @@ describe('Result.matchErrorToResultAsync()', () => {
     });
 
     it('throws when async whenTag handler returns a non-Result value', async () => {
-        const result: Result<number, TaggedError> = Result.err({ type: 'network', retryAfter: 30 });
+        const result: Result<number, Extract<TaggedError, { type: 'network' }>> = Result.err({ type: 'network', retryAfter: 30 });
 
         await expect(
             result
@@ -661,7 +666,7 @@ describe('Result.matchErrorToResultAsync()', () => {
     });
 
     it('run() throws asynchronously if no resolution is present', async () => {
-        const result: Result<number, UnknownError> = Result.err(new UnknownError('nope'));
+        const result: Result<number, IOError | UnknownError> = Result.err(new UnknownError('nope'));
 
         const builder = result.matchErrorToResultAsync().when(IOError, async () => ok(1));
 
@@ -675,6 +680,99 @@ describe('Result.matchErrorToResultAsync()', () => {
         } as unknown as Result<number, Error>;
 
         expect(() => ok<number, Error>(0).matchErrorToResultAsync.call(malformed)).toThrow(InvalidResultStateError);
+    });
+});
+
+describe('all matchers', () => {
+    const isValidationError = (error: Error): error is ValidationError => error instanceof ValidationError;
+    const failure = (): Result<never, Error> => err(new ValidationError('bad'));
+
+    it('matchError() calls only the first handler that matches', () => {
+        const later = vi.fn(() => 'later');
+
+        const matched = failure()
+            .matchError()
+            .when(ValidationError, () => 'first')
+            .when(ValidationError, later)
+            .whenGuard(isValidationError, later)
+            .whenTag('message', 'bad', later)
+            .otherwise(later);
+
+        expect(matched).toBe('first');
+        expect(later).not.toHaveBeenCalled();
+    });
+
+    it('matchErrorAsync() calls only the first handler that matches', async () => {
+        const later = vi.fn(async () => 'later');
+
+        const matched = await failure()
+            .matchErrorAsync()
+            .when(ValidationError, async () => 'first')
+            .when(ValidationError, later)
+            .whenGuard(isValidationError, later)
+            .whenTag('message', 'bad', later)
+            .otherwise(later);
+
+        expect(matched).toBe('first');
+        expect(later).not.toHaveBeenCalled();
+    });
+
+    it('matchErrorToResult() calls only the first handler that matches', () => {
+        const later = vi.fn(() => ok('later'));
+
+        const matched = failure()
+            .matchErrorToResult()
+            .when(ValidationError, () => ok('first'))
+            .when(ValidationError, later)
+            .whenGuard(isValidationError, later)
+            .whenTag('message', 'bad', later)
+            .otherwise(later);
+
+        expect(matched).toEqual(ok('first'));
+        expect(later).not.toHaveBeenCalled();
+    });
+
+    it('matchErrorToResultAsync() calls only the first handler that matches', async () => {
+        const later = vi.fn(async () => ok('later'));
+
+        const matched = await failure()
+            .matchErrorToResultAsync()
+            .when(ValidationError, async () => ok('first'))
+            .when(ValidationError, later)
+            .whenGuard(isValidationError, later)
+            .whenTag('message', 'bad', later)
+            .otherwise(later);
+
+        expect(matched).toEqual(ok('first'));
+        expect(later).not.toHaveBeenCalled();
+    });
+
+    it.each([
+        ['null', null],
+        ['a string', 'abc'],
+    ])('whenTag() reads no tag from %s', (_name, error) => {
+        const result: Result<never, unknown> = err(error);
+
+        const matched = result.matchError().whenTag('length', 3, () => 'tagged').otherwise(() => 'fallback');
+
+        expect(matched).toBe('fallback');
+    });
+
+    it('names whenTag() when its handler returns no Result', () => {
+        const result: Result<number, TaggedError> = err({ type: 'network', retryAfter: 30 });
+
+        const run = () => result.matchErrorToResult().whenTag('type', 'network', () => 1 as never);
+
+        expect(run).toThrow('matchErrorToResult().whenTag() handlers must return a Result');
+    });
+
+    it.each<[name: string, start: () => object]>([
+        ['matchError', () => failure().matchError()],
+        ['matchErrorAsync', () => failure().matchErrorAsync()],
+        ['matchErrorToResult', () => failure().matchErrorToResult()],
+        ['matchErrorToResultAsync', () => failure().matchErrorToResultAsync()],
+    ])('%s() returns a frozen matcher', (_name, start) => {
+        expect(Object.isFrozen(start())).toBe(true);
     });
 });
 

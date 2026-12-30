@@ -24,6 +24,7 @@ describe('mapAsync', () => {
         const result = await source.pipeAsync(mapAsync(project));
 
         expect(project).not.toHaveBeenCalled();
+        expect(result).toBe(source);
         expect(result.isErr()).toBe(true);
         if (result.isErr()) {
             expect(result.error).toBe('boom');

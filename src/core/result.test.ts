@@ -378,45 +378,6 @@ describe('Result class', () => {
         });
     });
 
-    describe('pipeAsync filterAsync coverage', () => {
-        it('filterAsync returns source when predicate is true', async () => {
-            const result = ok(42);
-            const filtered = await result.pipeAsync(async (r) => {
-                if (r.isOk() && r.value > 40) {
-                    return r;
-                }
-                return err('too small');
-            });
-            expect(filtered.isOk()).toBe(true);
-            if (filtered.isOk()) {
-                expect(filtered.value).toBe(42);
-            }
-        });
-
-        it('filterAsync returns err when predicate is false', async () => {
-            const result = ok(30);
-            const filtered = await result.pipeAsync(async (r) => {
-                if (r.isOk() && r.value > 40) {
-                    return r;
-                }
-                return err('too small');
-            });
-            expect(filtered.isErr()).toBe(true);
-            if (filtered.isErr()) {
-                expect(filtered.error).toBe('too small');
-            }
-        });
-
-        it('filterAsync passes through err results', async () => {
-            const result = err('original error');
-            const filtered = await result.pipeAsync(async (r) => r); // identity function
-            expect(filtered.isErr()).toBe(true);
-            if (filtered.isErr()) {
-                expect(filtered.error).toBe('original error');
-            }
-        });
-    });
-
     describe('collectFirstOk coverage', () => {
         it('returns first Ok result', () => {
             const results = [err('error1'), err('error2'), ok(42), err('error3')];
@@ -443,69 +404,6 @@ describe('Result class', () => {
             if (collected.isErr()) {
                 expect(collected.error).toEqual([]);
             }
-        });
-    });
-
-    describe('pipe operators edge cases coverage', () => {
-        describe('mapErr passes through Ok results', () => {
-            it('returns source unchanged when result is Ok', () => {
-                const result = ok(42);
-                const mapped = result.pipe((r) => {
-                    if (r.isErr()) {
-                        return ok('fallback');
-                    }
-                    return r; // This line should be covered
-                });
-                expect(mapped).toBe(result);
-            });
-        });
-
-        describe('filter passes through Err results', () => {
-            it('returns source unchanged when result is Err', () => {
-                const result = err('original error');
-                const filtered = result.pipe((r) => {
-                    if (r.isOk() && r.value > 10) {
-                        return r;
-                    }
-                    return r; // This should be the Err result
-                });
-                expect(filtered).toBe(result);
-            });
-        });
-
-        describe('mapAsync passes through Err results', () => {
-            it('returns source unchanged when result is Err', async () => {
-                const result = err('original error');
-                const mapped = await result.pipeAsync(async (r) => {
-                    if (r.isOk()) {
-                        return ok(r.value * 2);
-                    }
-                    return r; // This line should be covered
-                });
-                expect(mapped).toBe(result);
-            });
-        });
-
-        describe('filterAsync passes through Err results', () => {
-            it('returns source unchanged when result is Err', async () => {
-                const result = err('original error');
-                const filtered = await result.pipeAsync(async (r) => r); // identity
-                expect(filtered).toBe(result);
-            });
-
-            it('returns Err from errorFn when result is Ok but predicate fails', async () => {
-                const result = ok(5); // Small number that fails predicate
-                const filtered = await result.pipeAsync(async (r) => {
-                    if (r.isOk() && r.value > 10) {
-                        return r;
-                    }
-                    return err('too small'); // This should be returned
-                });
-                expect(filtered.isErr()).toBe(true);
-                if (filtered.isErr()) {
-                    expect(filtered.error).toBe('too small');
-                }
-            });
         });
     });
 

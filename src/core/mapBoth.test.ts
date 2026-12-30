@@ -5,7 +5,7 @@ import { mapBoth } from './mapBoth';
 
 describe('mapBoth / bimap', () => {
     it('transforms Ok and Err', () => {
-        const okResult = ok(2).pipe(mapBoth(x => x + 1, e => e.length));
+        const okResult = ok<number, string>(2).pipe(mapBoth(x => x + 1, e => e.length));
         expect(okResult.isOk()).toBe(true);
         if (okResult.isOk()) {
             const value: number = okResult.value;
