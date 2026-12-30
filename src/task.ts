@@ -1,6 +1,7 @@
 import type { Result } from './core/result';
 import { err, ok } from './core/result';
 import { isResult } from './core/isResult';
+import { hasResultShape } from './core/resultShape';
 import { InvalidResultStateError, TaskYieldNotResultError } from './errors';
 import { discardRejection } from './discardRejection';
 
@@ -73,7 +74,9 @@ export async function task<const Y, const R, EThrown>(
     };
 
     const toResult = (returned: unknown): Out => {
-        if (isResult(returned)) return returned as Out;
+        // isResult() returns false for a broken Result that throws while it is
+        // read, and the task would then report it as an Ok.
+        if (hasResultShape(returned)) return returned as Out;
         return ok<OkOfReturn<R>, ErrorOfYield<Y> | ErrOfReturn<R> | EThrown>(returned as OkOfReturn<R>);
     };
 

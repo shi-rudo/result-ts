@@ -29,6 +29,15 @@ class PromiseReplacement {
     }
 }
 
+function resultWithThrowingIsOk(): Result<number, string> {
+    return new Proxy(ok(1), {
+        get(target, key) {
+            if (key === 'isOk') return () => { throw new Error('unreadable'); };
+            return Reflect.get(target, key, target);
+        },
+    }) as Result<number, string>;
+}
+
 describe('collectFirstOkParallelAsync', () => {
     it('returns the first Ok by completion time (race)', async () => {
         const p1 = deferred<Result<number, string>>();
@@ -142,6 +151,32 @@ describe('collectFirstOkParallelAsync', () => {
         expect(unhandled).not.toHaveBeenCalled();
     });
 
+    it('keeps an Ok that won before an unreadable input arrives, without an unhandled rejection', async () => {
+        const unreadable = deferred<Result<number, string>>();
+        const unhandled = vi.fn();
+        process.once('unhandledRejection', unhandled);
+
+        const result = await collectFirstOkParallelAsync([Promise.resolve(ok(1)), unreadable.promise]);
+        unreadable.resolve(resultWithThrowingIsOk());
+
+        await new Promise(resolve => setTimeout(resolve, 0));
+        process.removeListener('unhandledRejection', unhandled);
+        expect(result.unwrap()).toBe(1);
+        expect(unhandled).not.toHaveBeenCalled();
+    });
+
+    it('rejects with the exception of an unreadable input, without an unhandled rejection', async () => {
+        const unhandled = vi.fn();
+        process.once('unhandledRejection', unhandled);
+
+        const call = collectFirstOkParallelAsync([Promise.resolve(resultWithThrowingIsOk())]);
+
+        await expect(call).rejects.toThrow('unreadable');
+        await new Promise(resolve => setTimeout(resolve, 0));
+        process.removeListener('unhandledRejection', unhandled);
+        expect(unhandled).not.toHaveBeenCalled();
+    });
+
     it('collects the raw rejection reason without errorMapper', async () => {
         const result = await collectFirstOkParallelAsync([
             Promise.reject('promise error'),
@@ -168,6 +203,29 @@ describe('collectFirstOkParallelAsync', () => {
         if (result.isErr()) {
             expect(result.error).toEqual(['error1', 'rejected: down', 'error3']);
         }
+    });
+
+    it('does not call errorMapper when an Ok wins', async () => {
+        const errorMapper = vi.fn((error: unknown) => String(error));
+        const late = deferred<Result<number, string>>();
+
+        const result = await collectFirstOkParallelAsync([Promise.reject(new Error('early')), Promise.resolve(ok(1)), late.promise], errorMapper);
+        late.reject(new Error('late'));
+        await new Promise(resolve => setTimeout(resolve, 0));
+
+        expect(result.unwrap()).toBe(1);
+        expect(errorMapper).not.toHaveBeenCalled();
+    });
+
+    it('does not call errorMapper when a non-Result input rejects the call', async () => {
+        const errorMapper = vi.fn((error: unknown) => String(error));
+        const notAResult = Promise.resolve(undefined) as unknown as Promise<Result<number, string>>;
+
+        const call = collectFirstOkParallelAsync([Promise.reject(new Error('early')), notAResult], errorMapper);
+
+        await expect(call).rejects.toBeInstanceOf(InvalidResultStateError);
+        await new Promise(resolve => setTimeout(resolve, 0));
+        expect(errorMapper).not.toHaveBeenCalled();
     });
 
     it('rethrows errorMapper failures as programmer errors', async () => {

@@ -3,6 +3,7 @@ import { ok } from './result';
 import { InvalidResultStateError } from '../errors';
 import { describeValue } from '../describeValue';
 import { isResult } from './isResult';
+import { hasResultShape } from './resultShape';
 
 type OkValueOf<R> = R extends Result<infer T, any> ? T : never;
 type ErrValueOf<R> = R extends Result<any, infer E> ? E : never;
@@ -63,7 +64,9 @@ export function sequenceRecord<
         const result = record[key];
 
         if (!isResult(result)) {
-            if (!Object.getOwnPropertyDescriptor(record, key)?.enumerable) continue;
+            // hasResultShape() throws for a broken Result, which is no helper field.
+            const isHidden = !Object.getOwnPropertyDescriptor(record, key)?.enumerable;
+            if (isHidden && !hasResultShape(result)) continue;
             // The constraint admits `undefined` only under an optional key, so it
             // counts as a missing key. A required key holds it only when an
             // untyped caller put it there.

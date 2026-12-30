@@ -955,3 +955,26 @@ describe('task() with a yielded promise', () => {
         expect(unhandled).toEqual([]);
     });
 });
+
+describe('task() with a returned Result that throws while it is read', () => {
+    const unreadableResult = new Proxy(ok(1), {
+        get(target, key) {
+            if (key === '_tag') throw new Error('unreadable');
+            return Reflect.get(target, key, target);
+        },
+    });
+
+    it('passes the exception to onThrow', async () => {
+        const result = await task(function* () {
+            return unreadableResult;
+        }, error => (error as Error).message);
+
+        expect(result.unwrapErr()).toBe('unreadable');
+    });
+
+    it('rejects with the exception without onThrow', async () => {
+        await expect(task(function* () {
+            return unreadableResult;
+        })).rejects.toThrow('unreadable');
+    });
+});

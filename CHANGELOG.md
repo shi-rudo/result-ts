@@ -5,6 +5,9 @@
 ### Fixed
 
 - `collectFirstOkAsync()`, `collectFirstOkParallelAsync()`, `task()` and `.matchErrorToResult()` no longer let a native promise end the Node.js process under zone.js. zone.js replaces the global `Promise`, and the `then` of that class throws for a native promise, such as the one an async function returns. A late rejection of an input that the call no longer reads was therefore an unhandled rejection.
+- `collectFirstOkParallelAsync()` no longer ends the Node.js process when an input fulfils with a value that throws while the call reads it, such as a Proxy. The exception was an unhandled rejection, also after another input won with an `Ok`. It now rejects the call, or is discarded when an `Ok` already won.
+- `collectFirstOkParallelAsync()` calls `errorMapper` only when every input failed. It also ran after an `Ok` won, and an exception from it was lost.
+- `isResult()` returns `false` for a value that throws while the check reads it, such as a revoked Proxy. It passed the exception on. The collection helpers now throw `InvalidResultStateError` for such an input.
 
 ## 2.0.0 - 2026-12-30
 
