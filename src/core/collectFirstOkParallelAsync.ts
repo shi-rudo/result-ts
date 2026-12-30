@@ -29,6 +29,7 @@ type ErrValueOfInput<I> = ResolvedResult<I> extends Result<any, infer E> ? E : n
  *   collected errors are `unknown[]`, because a rejection reason can be
  *   anything. `errorMapper` turns each rejection reason into a typed error;
  *   `Err` values pass through untouched, and bugs inside the mapper are rethrown.
+ *   The mapper runs only after every input failed, never when an `Ok` wins.
  * - If multiple inputs provide an `Ok`, the one that completes first wins.
  *   In case of simultaneous completion, the first observed result wins.
  * - If no `Ok` arrives and at least one input never settles, the Promise remains pending.
@@ -73,15 +74,23 @@ export async function collectFirstOkParallelAsync<const Inputs extends readonly 
     // that throws leaves a lazy thenable unstarted.
     const started = attempts.map(attempt => Promise.resolve(attempt));
 
+    let decided = false;
     const firstOk = new Promise<Result<OkValue, ErrValue[]>>((resolve, reject) => {
         for (const [index, promise] of started.entries()) {
             promise.then(
                 (value) => {
-                    if (!isResult(value)) {
-                        reject(new InvalidResultStateError('collectFirstOkParallelAsync', `input ${index} fulfilled with ${describeValue(value)}, not a Result`));
-                    } else if (value.isOk()) {
+                    // Nothing awaits the promise of this handler, so an
+                    // exception that leaves it is an unhandled rejection.
+                    try {
+                        if (!isResult(value)) {
+                            throw new InvalidResultStateError('collectFirstOkParallelAsync', `input ${index} fulfilled with ${describeValue(value)}, not a Result`);
+                        }
+                        if (!value.isOk()) return;
                         resolve(ok<OkValue, ErrValue[]>(value.value as OkValue));
+                    } catch (bug) {
+                        reject(bug);
                     }
+                    decided = true;
                 },
                 () => {
                     // A rejection is a failed attempt; allSettled below collects it.
@@ -91,21 +100,20 @@ export async function collectFirstOkParallelAsync<const Inputs extends readonly 
     });
 
     const allErrors = Promise.allSettled(started).then((settled) => {
+        if (decided) return firstOk;
+
         const errors: ErrValue[] = [];
-        for (const [index, entry] of settled.entries()) {
+        for (const entry of settled) {
             if (entry.status === 'rejected') {
                 errors.push(errorMapper ? errorMapper(entry.reason) : (entry.reason as F));
                 continue;
             }
-            const result = entry.value;
-            if (!isResult(result)) {
-                throw new InvalidResultStateError('collectFirstOkParallelAsync', `input ${index} fulfilled with ${describeValue(result)}, not a Result`);
-            }
+            // firstOk already rejected the call for a value that is no Result.
+            const result = entry.value as Result<OkValue, ErrValue>;
             if (result.isErr()) {
-                errors.push(result.error as ErrValue);
+                errors.push(result.error);
                 continue;
             }
-            if (result.isOk()) continue;
             throw new InvalidResultStateError('collectFirstOkParallelAsync');
         }
         return err<ErrValue[], OkValue>(errors);

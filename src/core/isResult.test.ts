@@ -74,6 +74,14 @@ describe('isResult', () => {
         expect(isResult({ [RESULT_BRAND]: true, _tag: 'Invalid', value: 1, isOk: () => false, isErr: () => false })).toBe(false);
     });
 
+    it('returns false for a value that throws while it is read', () => {
+        const { proxy, revoke } = Proxy.revocable({}, {});
+        revoke();
+
+        expect(isResult(proxy)).toBe(false);
+        expect(isResult({ get [RESULT_BRAND]() { throw new Error('unreadable'); } })).toBe(false);
+    });
+
     const methods = { isOk: () => true, isErr: () => false };
     it.each([
         ['isOk is no function', { ...methods, isOk: true, _tag: 'Ok', value: 1 }],

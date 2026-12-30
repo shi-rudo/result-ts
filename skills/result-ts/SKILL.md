@@ -1,7 +1,7 @@
 ---
 name: result-ts
 description: Integrate, use, and refactor toward the @shirudo/result library (Result<T, E> error handling for TypeScript). Use when introducing @shirudo/result into a project, converting try/catch or null checks to Result types, composing Result pipelines, or answering questions about the library's API, operators, task do-notation, or error matching.
-version: 2.0.0
+version: 2.0.1
 ---
 
 # `@shirudo/result` Skill

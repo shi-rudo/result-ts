@@ -172,4 +172,19 @@ describe('sequenceRecord', () => {
 
         expect(sequenceRecord(record).unwrap()).toEqual({});
     });
+
+    it('throws when a getter of a class returns a Result that throws while it is read', () => {
+        class Form {
+            get name() {
+                return new Proxy(ok('Ada'), {
+                    get(target, key) {
+                        if (key === '_tag') throw new Error('unreadable');
+                        return Reflect.get(target, key, target);
+                    },
+                });
+            }
+        }
+
+        expect(() => sequenceRecord(new Form())).toThrow('unreadable');
+    });
 });
