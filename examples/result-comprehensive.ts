@@ -154,7 +154,7 @@ const withFallback = err('primary failed').pipe(
 );
 logResult('Fallback value:', withFallback); // 42
 
-// tryCatch: runs a function and catches exceptions
+// tryCatch: on Ok, runs a function without the Ok value and catches exceptions
 const riskyOperation = ok(null).pipe(
     tryCatch(
         () => {

@@ -18,7 +18,7 @@ import { map, flatMapAsync } from '@shirudo/result/operators';
 | `tap(observer)` | Run side effects without changing the Result. |
 | `recover(value)` | Convert `Err` to `Ok` with a default value. |
 | `recoverElse(fn)` | Convert `Err` to `Ok` using the error value. |
-| `tryCatch(fn)` | Run a function and catch exceptions into `Err`. |
+| `tryCatch(fn)` | On `Ok`, replace the value with the return value of `fn()`, and catch exceptions into `Err`. `fn` does not receive the value; use `tryMap` for that. |
 | `tryMap(fn)` | Like `map`, but catches exceptions. |
 | `fold(onOk, onErr)` | End a pipe and return a value based on state. |
 
