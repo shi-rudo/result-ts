@@ -683,6 +683,99 @@ describe('Result.matchErrorToResultAsync()', () => {
     });
 });
 
+describe('all matchers', () => {
+    const isValidationError = (error: Error): error is ValidationError => error instanceof ValidationError;
+    const failure = (): Result<never, Error> => err(new ValidationError('bad'));
+
+    it('matchError() calls only the first handler that matches', () => {
+        const later = vi.fn(() => 'later');
+
+        const matched = failure()
+            .matchError()
+            .when(ValidationError, () => 'first')
+            .when(ValidationError, later)
+            .whenGuard(isValidationError, later)
+            .whenTag('message', 'bad', later)
+            .otherwise(later);
+
+        expect(matched).toBe('first');
+        expect(later).not.toHaveBeenCalled();
+    });
+
+    it('matchErrorAsync() calls only the first handler that matches', async () => {
+        const later = vi.fn(async () => 'later');
+
+        const matched = await failure()
+            .matchErrorAsync()
+            .when(ValidationError, async () => 'first')
+            .when(ValidationError, later)
+            .whenGuard(isValidationError, later)
+            .whenTag('message', 'bad', later)
+            .otherwise(later);
+
+        expect(matched).toBe('first');
+        expect(later).not.toHaveBeenCalled();
+    });
+
+    it('matchErrorToResult() calls only the first handler that matches', () => {
+        const later = vi.fn(() => ok('later'));
+
+        const matched = failure()
+            .matchErrorToResult()
+            .when(ValidationError, () => ok('first'))
+            .when(ValidationError, later)
+            .whenGuard(isValidationError, later)
+            .whenTag('message', 'bad', later)
+            .otherwise(later);
+
+        expect(matched).toEqual(ok('first'));
+        expect(later).not.toHaveBeenCalled();
+    });
+
+    it('matchErrorToResultAsync() calls only the first handler that matches', async () => {
+        const later = vi.fn(async () => ok('later'));
+
+        const matched = await failure()
+            .matchErrorToResultAsync()
+            .when(ValidationError, async () => ok('first'))
+            .when(ValidationError, later)
+            .whenGuard(isValidationError, later)
+            .whenTag('message', 'bad', later)
+            .otherwise(later);
+
+        expect(matched).toEqual(ok('first'));
+        expect(later).not.toHaveBeenCalled();
+    });
+
+    it.each([
+        ['null', null],
+        ['a string', 'abc'],
+    ])('whenTag() reads no tag from %s', (_name, error) => {
+        const result: Result<never, unknown> = err(error);
+
+        const matched = result.matchError().whenTag('length', 3, () => 'tagged').otherwise(() => 'fallback');
+
+        expect(matched).toBe('fallback');
+    });
+
+    it('names whenTag() when its handler returns no Result', () => {
+        const result: Result<number, TaggedError> = err({ type: 'network', retryAfter: 30 });
+
+        const run = () => result.matchErrorToResult().whenTag('type', 'network', () => 1 as never);
+
+        expect(run).toThrow('matchErrorToResult().whenTag() handlers must return a Result');
+    });
+
+    it.each<[name: string, start: () => object]>([
+        ['matchError', () => failure().matchError()],
+        ['matchErrorAsync', () => failure().matchErrorAsync()],
+        ['matchErrorToResult', () => failure().matchErrorToResult()],
+        ['matchErrorToResultAsync', () => failure().matchErrorToResultAsync()],
+    ])('%s() returns a frozen matcher', (_name, start) => {
+        expect(Object.isFrozen(start())).toBe(true);
+    });
+});
+
 describe('Async matcher laziness (regression: unhandled rejection on abandoned chains)', () => {
     const drainMicrotasks = async (): Promise<void> => {
         for (let i = 0; i < 5; i++) await Promise.resolve();

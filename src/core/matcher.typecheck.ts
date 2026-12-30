@@ -162,6 +162,12 @@ type MatchErrAsyncReturnsTheExportedBuilder = Expect<
 
 // @ts-expect-error run() requires every distinguishable error class to be handled.
 result.matchError().when(NetworkError, () => 'network' as const).run();
+// @ts-expect-error the same holds for the async matcher.
+result.matchErrorAsync().when(NetworkError, () => 'network' as const).run();
+// @ts-expect-error the same holds for the matcher that returns a Result.
+result.matchErrorToResult().when(NetworkError, () => ok(1)).run();
+// @ts-expect-error the same holds for the async matcher that returns a Result.
+result.matchErrorToResultAsync().when(NetworkError, () => ok(1)).run();
 
 class LookalikeNotFound extends Error {}
 class LookalikeTimeout extends Error {}

@@ -46,3 +46,14 @@ const asyncGeneratedReturningValueOrErr = task(async function* () {
 type AsyncGenKeepsTheErrorOfAnEarlyReturnNextToAValue = Expect<
     Equal<typeof asyncGeneratedReturningValueOrErr, Promise<Result<number, 'id-error' | 'inactive'>>>
 >;
+
+const generatedWithOnThrow = task(
+    function* () {
+        return yield* ok<number, 'id-error'>(1);
+    },
+    (caught): { readonly type: 'unexpected'; readonly cause: unknown } => ({ type: 'unexpected', cause: caught })
+);
+
+type OnThrowAddsItsReturnTypeToTheErrors = Expect<
+    Equal<typeof generatedWithOnThrow, Promise<Result<number, 'id-error' | { readonly type: 'unexpected'; readonly cause: unknown }>>>
+>;

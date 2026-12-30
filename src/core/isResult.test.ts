@@ -73,4 +73,17 @@ describe('isResult', () => {
         expect(isResult({ [RESULT_BRAND]: true, _tag: 'Err', value: 1, isOk: () => false, isErr: () => true })).toBe(false);
         expect(isResult({ [RESULT_BRAND]: true, _tag: 'Invalid', value: 1, isOk: () => false, isErr: () => false })).toBe(false);
     });
+
+    const methods = { isOk: () => true, isErr: () => false };
+    it.each([
+        ['isOk is no function', { ...methods, isOk: true, _tag: 'Ok', value: 1 }],
+        ['isErr is no function', { ...methods, isErr: true, _tag: 'Ok', value: 1 }],
+        ['an Ok holds no value', { ...methods, _tag: 'Ok' }],
+        ['an Ok also holds an error', { ...methods, _tag: 'Ok', value: 1, error: 'boom' }],
+        ['an Err holds no error', { ...methods, _tag: 'Err' }],
+        ['an Err also holds a value', { ...methods, _tag: 'Err', error: 'boom', value: 1 }],
+        ['the tag is unknown', { ...methods, _tag: 'Invalid', error: 'boom' }],
+    ])('returns false for a branded value when %s', (_case, candidate) => {
+        expect(isResult({ ...candidate, [RESULT_BRAND]: true })).toBe(false);
+    });
 });

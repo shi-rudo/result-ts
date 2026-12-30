@@ -67,7 +67,7 @@ describe('fromSerialized', () => {
         }
 
         expect(caught).toBeInstanceOf(InvalidResultStateError);
-        expect((caught as InvalidResultStateError).message).toContain('reading the payload threw');
+        expect((caught as InvalidResultStateError).message).toContain('reading the payload threw (context: fromSerialized)');
         expect((caught as InvalidResultStateError).cause).toBe(trap);
         expect(Object.getOwnPropertyDescriptor(caught, 'cause')?.enumerable).toBe(false);
     });
@@ -80,8 +80,9 @@ describe('fromSerialized', () => {
     });
 
     it('names what it received next to the expected shape', () => {
-        expect(() => fromSerialized({ _tag: 'ok', value: 1 } as never)).toThrow('received _tag ok');
-        expect(() => fromSerialized(null as never)).toThrow('received null');
+        expect(() => fromSerialized({ _tag: 'ok', value: 1 } as never)).toThrow('received _tag ok (context: fromSerialized)');
+        expect(() => fromSerialized(null as never)).toThrow('received null (context: fromSerialized)');
+        expect(() => fromSerialized('Ok' as never)).toThrow('received Ok');
         expect(() => fromSerialized({ _tag: 'Ok', error: 'boom' } as never)).toThrow('received an Ok that also holds the key error');
         expect(() => fromSerialized({ _tag: 'Err', value: 1 } as never)).toThrow('received an Err that also holds the key value');
     });
