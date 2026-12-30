@@ -3,9 +3,9 @@ import { ok, err } from './result';
 import { InvalidResultStateError } from '../errors';
 
 /**
- * Executes a function and catches exceptions.
- * Converts exceptions into Result<E>.
- * Corresponds to Rust `Result::from` for fallible operations.
+ * Runs `fn` when the source is Ok, and converts an exception into Err.
+ * `fn` does not receive the Ok value, and its return value replaces that value.
+ * Use `tryMap` when `fn` needs the value, and `Result.try` outside a pipe.
  */
 export function tryCatch<T>(fn: () => T): <SE>(source: Result<unknown, SE>) => Result<T, unknown>;
 export function tryCatch<T, E>(
