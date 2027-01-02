@@ -19,7 +19,7 @@ const failure = err({ code: 'not-found' as const, id: '7' });
 const checked = okIf(2 + 2 === 4, 'value', 'error');
 const lazyChecked = okIfLazy(2 + 2 === 4, () => 'value', () => 'error');
 
-const maybe: string | undefined = undefined;
+declare const maybe: string | undefined;
 const fromMaybe = fromNullable(maybe, 'was nullish'); // Result<string, string>
 ```
 
@@ -131,7 +131,7 @@ const text = err<'nope', number>('nope').pipe(
 ## Unwrapping (data-first, call at the edges)
 
 ```typescript
-import { ok, err, unwrap, unwrapErr, unwrapOr, unwrapOrElse, unwrapOrThrow, expectOk, expectErr } from '@shirudo/result';
+import { ok, err, unwrap, unwrapErr, unwrapOr, unwrapOrElse, unwrapOrThrow, expectOk, expectErr, toNullable, toPromise } from '@shirudo/result';
 
 const success = ok<number, string>(5);
 const failure = err<string, number>('boom');
@@ -150,6 +150,9 @@ try {
 }
 
 const errorValue = expectErr(failure, 'wanted the error'); // 'boom'
+
+const nullable = toNullable(failure);         // null; number | null
+const promised = await toPromise(success);    // 5; rejects with the error value on Err
 ```
 
 ## Combinators
@@ -215,9 +218,9 @@ const parallel = await collectFirstOkParallelAsync([
 ]); // Ok(2); all inputs start immediately
 
 const typed = await collectFirstOkAsync(
-  [() => Promise.resolve(err<'a', number>('a')), () => Promise.reject(new Error('down'))],
+  [() => Promise.resolve(err<'a', number>('a')), async () => { throw new Error('down'); }],
   reason => ({ code: 'rejected' as const, reason }),
-); // Err(['a', { code: 'rejected', reason: Error }]); Err type is Array<'a' | { code: 'rejected'; reason: unknown }>
+); // Err(['a', { code: 'rejected', reason: Error }]); type is Result<number, Array<'a' | { code: 'rejected'; reason: unknown }>>
 ```
 
 ## Async Composition
@@ -238,6 +241,24 @@ const message = await ok<number, string>(1).pipeAsync(
     async email => `ok: ${email}`,
     async error => `failed: ${String(error)}`,
   ),
+);
+```
+
+`filterAsync`, `mapErrAsync`, `tapAsync` and `tryCatchAsync` take the arguments of their sync variants, with callbacks that can return a promise. The error mapper of `tryCatchAsync` is the exception: it stays synchronous, because the operator does not await it. An async mapper compiles and puts the promise itself into the `Err`.
+
+```typescript
+import { ok } from '@shirudo/result';
+import { filterAsync, mapErrAsync, tapAsync, tryCatchAsync } from '@shirudo/result/operators';
+
+declare function isActive(id: number): Promise<boolean>;
+declare function audit(id: number): Promise<void>;
+declare function loadReport(): Promise<string>;
+
+const report = await ok<number, 'no-id'>(1).pipeAsync(
+  filterAsync(isActive, () => 'inactive' as const),
+  tapAsync({ ok: audit }),
+  tryCatchAsync(loadReport, () => 'report-failed' as const), // runs only on Ok; does not get the value
+  mapErrAsync(async code => ({ code })),
 );
 ```
 

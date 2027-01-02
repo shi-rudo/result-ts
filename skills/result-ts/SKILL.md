@@ -11,7 +11,7 @@ version: 2.0.1
 ## Instructions
 
 1. Consult the reference that matches the job:
-   - `references/api-cheatsheet.md`: signatures and a compiling example for every public function, grouped by task. Read this before writing code that uses an API you have not verified in this project.
+   - `references/api-cheatsheet.md`: compiling examples of the public functions, grouped by task. Read this before writing code that uses an API you have not verified in this project.
    - `references/refactoring-patterns.md`: before/after patterns for converting `try/catch`, null checks, early-return chains, and nested `await` code to `Result`.
    - `references/best-practices.md`: idioms and conventions (error modeling with `code` discriminants, where to unwrap, async composition, serialization across boundaries).
 2. Respect the two calling conventions; confusing them is the most common generated-code bug:
