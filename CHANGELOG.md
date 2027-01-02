@@ -1,5 +1,11 @@
 # Changelog
 
+## 2.1.0 - Unreleased
+
+### Changed
+
+- `fromPromise()`, `tryAsync()`, `tryCatchAsync`, `tryMapAsync`, `collectFirstOkAsync()` and `collectFirstOkParallelAsync()` await an `errorMapper` that returns a promise, and `task()` awaits `onThrow`. The `Err` held the promise itself, and a rejection of that promise was an unhandled rejection. The `Err` now holds the mapped error, its type is the awaited type, and a rejection of the mapper rejects the call, as an exception in a synchronous mapper does. Code that awaited the promise in `result.error` still works. Code that calls `.then()` on it no longer compiles.
+
 ## 2.0.1 - 2026-12-30
 
 ### Fixed

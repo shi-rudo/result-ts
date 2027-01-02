@@ -30,19 +30,20 @@ type ErrValueOfInput<I> = ResolvedResult<I> extends Result<any, infer E> ? E : n
  *   rejects with `InvalidResultStateError`.
  * - A rejected input counts as a failed attempt. Without `errorMapper` the
  *   collected errors are `unknown[]`, because a rejection reason can be
- *   anything. `errorMapper` turns each rejection reason into a typed error;
- *   `Err` values pass through untouched, and bugs inside the mapper are rethrown.
+ *   anything. `errorMapper` turns each rejection reason into a typed error, and
+ *   the call awaits it before the next input starts. `Err` values pass through
+ *   untouched, and bugs inside the mapper are rethrown.
  */
 export function collectFirstOkAsync<const Inputs extends readonly CollectFirstOkAsyncInput[]>(
     inputs: Inputs
 ): Promise<Result<OkValueOfInput<Inputs[number]>, unknown[]>>;
 export function collectFirstOkAsync<const Inputs extends readonly CollectFirstOkAsyncInput[], F>(
     inputs: Inputs,
-    errorMapper: (error: unknown) => F
+    errorMapper: (error: unknown) => Awaitable<F>
 ): Promise<Result<OkValueOfInput<Inputs[number]>, Array<ErrValueOfInput<Inputs[number]> | F>>>;
 export async function collectFirstOkAsync<const Inputs extends readonly CollectFirstOkAsyncInput[], F>(
     inputs: Inputs,
-    errorMapper?: (error: unknown) => F
+    errorMapper?: (error: unknown) => Awaitable<F>
 ): Promise<Result<OkValueOfInput<Inputs[number]>, Array<ErrValueOfInput<Inputs[number]> | F>>> {
     type OkValue = OkValueOfInput<Inputs[number]>;
     type ErrValue = ErrValueOfInput<Inputs[number]> | F;
@@ -59,7 +60,7 @@ export async function collectFirstOkAsync<const Inputs extends readonly CollectF
         try {
             result = await pendingResult;
         } catch (error) {
-            errors.push(errorMapper ? errorMapper(error) : (error as F));
+            errors.push(errorMapper ? await errorMapper(error) : (error as F));
             continue;
         }
 

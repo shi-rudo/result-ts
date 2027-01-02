@@ -9,11 +9,11 @@ import { InvalidResultStateError } from '../errors';
 export function tryCatchAsync<T>(fn: () => Awaitable<T>): <SE>(source: Result<unknown, SE>) => Promise<Result<T, unknown>>;
 export function tryCatchAsync<T, E>(
     fn: () => Awaitable<T>,
-    errorMapper: (error: unknown) => E
+    errorMapper: (error: unknown) => Awaitable<E>
 ): <SE>(source: Result<unknown, SE>) => Promise<Result<T, SE | E>>;
 export function tryCatchAsync<T, E>(
     fn: () => Awaitable<T>,
-    errorMapper?: (error: unknown) => E
+    errorMapper?: (error: unknown) => Awaitable<E>
 ): <SE>(source: Result<unknown, SE>) => Promise<Result<T, SE | E>> {
     return async <SE>(source: Result<unknown, SE>): Promise<Result<T, SE | E>> => {
         if (source.isErr()) return source as unknown as Result<T, SE | E>;
@@ -22,7 +22,7 @@ export function tryCatchAsync<T, E>(
         try {
             return ok<T, SE | E>(await fn());
         } catch (error) {
-            return err<SE | E, T>(errorMapper ? errorMapper(error) : error as E);
+            return err<SE | E, T>(errorMapper ? await errorMapper(error) : error as E);
         }
     };
 }

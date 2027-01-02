@@ -264,13 +264,13 @@ export function fromNullable<T, E>(value: T, error: E): Result<NonNullable<T>, E
 }
 
 export function fromPromise<T>(promise: PromiseLike<T>): Promise<Result<T, unknown>>;
-export function fromPromise<T, E>(promise: PromiseLike<T>, errorMapper: (error: unknown) => E): Promise<Result<T, E>>;
-export async function fromPromise<T, E>(promise: PromiseLike<T>, errorMapper?: (error: unknown) => E): Promise<Result<T, E>> {
+export function fromPromise<T, E>(promise: PromiseLike<T>, errorMapper: (error: unknown) => Awaitable<E>): Promise<Result<T, E>>;
+export async function fromPromise<T, E>(promise: PromiseLike<T>, errorMapper?: (error: unknown) => Awaitable<E>): Promise<Result<T, E>> {
     try {
         const value = await promise;
         return ok(value);
     } catch (error) {
-        return err(errorMapper ? errorMapper(error) : (error as E));
+        return err(errorMapper ? await errorMapper(error) : (error as E));
     }
 }
 
@@ -295,12 +295,12 @@ export function fromThrowable<const Args extends readonly unknown[], T, E>(
 }
 
 export async function tryAsync<T>(fn: () => Awaitable<T>): Promise<Result<T, unknown>>;
-export async function tryAsync<T, E>(fn: () => Awaitable<T>, errorMapper: (error: unknown) => E): Promise<Result<T, E>>;
-export async function tryAsync<T, E>(fn: () => Awaitable<T>, errorMapper?: (error: unknown) => E): Promise<Result<T, E>> {
+export async function tryAsync<T, E>(fn: () => Awaitable<T>, errorMapper: (error: unknown) => Awaitable<E>): Promise<Result<T, E>>;
+export async function tryAsync<T, E>(fn: () => Awaitable<T>, errorMapper?: (error: unknown) => Awaitable<E>): Promise<Result<T, E>> {
     try {
         return ok<T, E>(await fn());
     } catch (error) {
-        return err<E, T>(errorMapper ? errorMapper(error) : (error as E));
+        return err<E, T>(errorMapper ? await errorMapper(error) : (error as E));
     }
 }
 

@@ -30,6 +30,7 @@ type ErrValueOfInput<I> = ResolvedResult<I> extends Result<any, infer E> ? E : n
  *   anything. `errorMapper` turns each rejection reason into a typed error;
  *   `Err` values pass through untouched, and bugs inside the mapper are rethrown.
  *   The mapper runs only after every input failed, never when an `Ok` wins.
+ *   The calls of an async mapper run at the same time.
  * - If multiple inputs provide an `Ok`, the one that completes first wins.
  *   In case of simultaneous completion, the first observed result wins.
  * - If no `Ok` arrives and at least one input never settles, the Promise remains pending.
@@ -39,11 +40,11 @@ export function collectFirstOkParallelAsync<const Inputs extends readonly Collec
 ): Promise<Result<OkValueOfInput<Inputs[number]>, unknown[]>>;
 export function collectFirstOkParallelAsync<const Inputs extends readonly CollectFirstOkAsyncInput[], F>(
     inputs: Inputs,
-    errorMapper: (error: unknown) => F
+    errorMapper: (error: unknown) => Awaitable<F>
 ): Promise<Result<OkValueOfInput<Inputs[number]>, Array<ErrValueOfInput<Inputs[number]> | F>>>;
 export async function collectFirstOkParallelAsync<const Inputs extends readonly CollectFirstOkAsyncInput[], F>(
     inputs: Inputs,
-    errorMapper?: (error: unknown) => F
+    errorMapper?: (error: unknown) => Awaitable<F>
 ): Promise<Result<OkValueOfInput<Inputs[number]>, Array<ErrValueOfInput<Inputs[number]> | F>>> {
     type OkValue = OkValueOfInput<Inputs[number]>;
     type ErrValue = ErrValueOfInput<Inputs[number]> | F;
@@ -99,24 +100,21 @@ export async function collectFirstOkParallelAsync<const Inputs extends readonly 
         }
     });
 
-    const allErrors = Promise.allSettled(started).then((settled) => {
+    const allErrors = Promise.allSettled(started).then(async (settled) => {
         if (decided) return firstOk;
 
-        const errors: ErrValue[] = [];
-        for (const entry of settled) {
+        // The `Err` wraps each value, because `Promise.all` would otherwise
+        // resolve an error value that is a thenable.
+        const failures = await Promise.all(settled.map(async (entry): Promise<Result<never, ErrValue>> => {
             if (entry.status === 'rejected') {
-                errors.push(errorMapper ? errorMapper(entry.reason) : (entry.reason as F));
-                continue;
+                return err(errorMapper ? await errorMapper(entry.reason) : (entry.reason as F));
             }
             // firstOk already rejected the call for a value that is no Result.
             const result = entry.value as Result<OkValue, ErrValue>;
-            if (result.isErr()) {
-                errors.push(result.error);
-                continue;
-            }
+            if (result.isErr()) return err(result.error);
             throw new InvalidResultStateError('collectFirstOkParallelAsync');
-        }
-        return err<ErrValue[], OkValue>(errors);
+        }));
+        return err<ErrValue[], OkValue>(failures.map(failure => failure.unwrapErr()));
     });
 
     return Promise.race([firstOk, allErrors]);

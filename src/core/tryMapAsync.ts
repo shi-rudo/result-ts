@@ -9,11 +9,11 @@ import { InvalidResultStateError } from '../errors';
 export function tryMapAsync<T, E, U>(project: (value: T) => Awaitable<U>): (source: Result<T, E>) => Promise<Result<U, unknown>>;
 export function tryMapAsync<T, E, U, F>(
     project: (value: T) => Awaitable<U>,
-    errorMapper: (error: unknown) => F
+    errorMapper: (error: unknown) => Awaitable<F>
 ): (source: Result<T, E>) => Promise<Result<U, E | F>>;
 export function tryMapAsync<T, E, U, F>(
     project: (value: T) => Awaitable<U>,
-    errorMapper?: (error: unknown) => F
+    errorMapper?: (error: unknown) => Awaitable<F>
 ): (source: Result<T, E>) => Promise<Result<U, E | F>> {
     return async (source: Result<T, E>): Promise<Result<U, E | F>> => {
         if (source.isErr()) {
@@ -24,7 +24,7 @@ export function tryMapAsync<T, E, U, F>(
         try {
             return ok<U, E | F>(await project(source.value));
         } catch (error) {
-            return err<E | F, U>(errorMapper ? errorMapper(error) : error as F);
+            return err<E | F, U>(errorMapper ? await errorMapper(error) : error as F);
         }
     };
 }
