@@ -4,14 +4,14 @@ These examples show how to use the Result library in practical scenarios.
 
 ## Run
 
-The examples are fully typed and can be compiled with TypeScript:
+Run these commands in the root of the repository, after `pnpm install`:
 
 ```bash
-# Type-Check
-pnpm tsc --noEmit src/examples/simple-example.ts
+# Run one example
+pnpm tsx examples/simple-example.ts
 
-# Or with tsx (if installed)
-pnpm tsx src/examples/simple-example.ts
+# Type-check the repository, the examples included
+pnpm typecheck
 ```
 
 ## Available Examples
@@ -108,7 +108,7 @@ Comprehensive examples covering all major features:
 7. **COLLECTIONS**: `sequence`, `zip`, `collectFirstOk`
 8. **CONVERSIONS**: `fromNullable`, `toPromise`
 9. **DO-NOTATION**: generator-based syntax with `task()`
-10. **PATTERN MATCHING**: universal matching
+10. **PATTERN MATCHING**: `fold` for both states, `matchTag` for the error
 11. **REAL-WORLD EXAMPLE**: User API service
 12. **CHAINING & COMPOSITION**: complex pipelines
 13. **BEST PRACTICES**: do's and don'ts

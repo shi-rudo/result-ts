@@ -39,8 +39,8 @@ try {
 | `MatchTagMissingHandlerError` | `ERR_MATCH_TAG_MISSING_HANDLER` | `matchTag()` finds no own handler for the tag of the `Err` value, or the handler is not a function. | `tagValue: unknown` |
 | `UnwrapOnErrError` | `ERR_UNWRAP_ON_ERR` | `.unwrap()` is called on an `Err`. | `errorValue: unknown` |
 | `UnwrapErrOnOkError` | `ERR_UNWRAP_ERR_ON_OK` | `.unwrapErr()` is called on an `Ok`. | `okValue: unknown` |
-| `ExpectOkError` | `ERR_EXPECT_OK` | `.expect(message)` is called on an `Err`. | `expectedMessage: string` |
-| `ExpectErrError` | `ERR_EXPECT_ERR` | `.expectErr(message)` is called on an `Ok`. | `expectedMessage: string` |
+| `ExpectOkError` | `ERR_EXPECT_OK` | `.expect(message)` is called on an `Err`. | `expectedMessage: string`, `errorValue: unknown` |
+| `ExpectErrError` | `ERR_EXPECT_ERR` | `.expectErr(message)` is called on an `Ok`. | `expectedMessage: string`, `okValue: unknown` |
 
 The default message of `InvalidResultStateError` is "Result is neither Ok nor Err". A throw site that knows more replaces it through the second constructor argument, `new InvalidResultStateError(context?, message?, options?)`. `sequenceRecord()` names an array and the property that holds no `Result`. `sequence()`, `partition()`, `collectFirstOk()` and `collectAllErrors()` name the index of the input that is no `Result`, and `collectFirstOkAsync()` and `collectFirstOkParallelAsync()` name the input that fulfilled with no `Result`. `fromSerialized()` names the envelope that it received. The code stays `ERR_INVALID_RESULT_STATE` in every case.
 

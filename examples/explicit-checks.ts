@@ -107,3 +107,5 @@ async function run() {
             return;
     }
 }
+
+await run(); // user missing: 404

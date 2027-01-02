@@ -16,6 +16,7 @@ import {
     map,
     mapAsync,
     mapErr,
+    matchTag,
     ok,
     okIf,
     okIfLazy,
@@ -324,29 +325,16 @@ function createUserFromEmail(email: string, _password: string): Result<{ name: s
     return ok({ name, email });
 }
 
-// Successful registration
-const userRegistration = validateEmail('user@example.com').pipe(
-    flatMap((email) => validatePassword('securePass123').pipe(
-        flatMap((password) => createUserFromEmail(email, password))
-    )),
-    map((user) => `User created: ${user.name}`)
-);
+// yield* unwraps an Ok value and ends the task at the first Err
+const registerUser = (email: string, password: string) => task(function* () {
+    const validEmail = yield* validateEmail(email);
+    const validPassword = yield* validatePassword(password);
+    const user = yield* createUserFromEmail(validEmail, validPassword);
+    return `User created: ${user.name}`;
+});
 
-if (userRegistration.isOk()) {
-    console.log('User registration:', userRegistration.value);
-}
-
-// Failure case
-const failedRegistration = validateEmail('invalid-email').pipe(
-    flatMap((email) => validatePassword('securePass123').pipe(
-        flatMap((password) => createUserFromEmail(email, password))
-    )),
-    map((user) => `User created: ${user.name}`)
-);
-
-if (failedRegistration.isErr()) {
-    console.log('Failed registration:', failedRegistration.error);
-}
+logResult('User registration:', await registerUser('user@example.com', 'securePass123')); // User created: user
+logResult('Failed registration:', await registerUser('invalid-email', 'securePass123')); // Invalid email
 
 // =============================================================================
 // 10. PATTERN MATCHING
@@ -354,24 +342,28 @@ if (failedRegistration.isErr()) {
 
 console.log('\n=== 10. PATTERN MATCHING ===\n');
 
-// pattern(): universal matcher for Ok + Err
+// fold: handles both states and returns one value
 const patternResult = ok<number, string>(42);
 
-if (patternResult.isOk()) {
-    console.log('Pattern match:', `Success: ${patternResult.value}`);
-} else {
-    console.log('Pattern match:', `Error: ${patternResult.error}`);
-}
+const patternText = patternResult.fold(
+    (value) => `Success: ${value}`,
+    (error) => `Error: ${error}`
+);
+console.log('Pattern match:', patternText); // Success: 42
 
-// Error-specific matching
-const errorResult2 = err<string, string>('not_found');
+// matchTag: handles every variant of a discriminated union error
+type AccessError =
+    | { code: 'not-found'; id: string }
+    | { code: 'unauthorized' };
 
-if (errorResult2.isErr()) {
-    const e = errorResult2.error;
-    const handled = e === 'not_found' ? 'Resource not found'
-        : e === 'unauthorized' ? 'Access denied'
-            : 'Unknown error';
-    console.log('Error handled:', handled);
+const accessResult = err<AccessError, string>({ code: 'not-found', id: '7' });
+
+if (accessResult.isErr()) {
+    const handled = matchTag(accessResult, 'code', {
+        'not-found': (error) => `Resource ${error.id} not found`,
+        unauthorized: () => 'Access denied',
+    });
+    console.log('Error handled:', handled); // Resource 7 not found
 }
 
 // =============================================================================
