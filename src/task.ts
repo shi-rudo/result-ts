@@ -1,3 +1,4 @@
+import type { Awaitable } from './core/pipeable';
 import type { Result } from './core/result';
 import { err, ok } from './core/result';
 import { isResult } from './core/isResult';
@@ -9,7 +10,7 @@ type AnyGenerator<Y = unknown, R = unknown, N = unknown> = Generator<Y, R, N> | 
 
 type ErrorOfYield<Y> = Y extends Result<any, infer E> ? E : never;
 
-type OnThrow<E> = (error: unknown) => E;
+type OnThrow<E> = (error: unknown) => Awaitable<E>;
 
 // A generator can return a plain value in one branch and a Result in another.
 // The conditions take the awaited return as a naked type parameter, so they
@@ -60,7 +61,7 @@ export async function task<const Y, const R, EThrown>(
         iterator = makeGenerator();
     } catch (caught) {
         if (!onThrow) throw caught;
-        return err<ErrorOfYield<Y> | ErrOfReturn<R> | EThrown, OkOfReturn<R>>(onThrow(caught));
+        return err<ErrorOfYield<Y> | ErrOfReturn<R> | EThrown, OkOfReturn<R>>(await onThrow(caught));
     }
 
     const decide = (yielded: unknown): Decision<OkOfReturn<R>, ErrorOfYield<Y> | ErrOfReturn<R> | EThrown> => {
@@ -118,7 +119,7 @@ export async function task<const Y, const R, EThrown>(
             step = await iterator.next(input);
         } catch (caught) {
             if (!onThrow) throw caught;
-            return err<ErrorOfYield<Y> | ErrOfReturn<R> | EThrown, OkOfReturn<R>>(onThrow(caught));
+            return err<ErrorOfYield<Y> | ErrOfReturn<R> | EThrown, OkOfReturn<R>>(await onThrow(caught));
         }
 
         if (step.done) {
@@ -126,7 +127,7 @@ export async function task<const Y, const R, EThrown>(
                 return toResult(await step.value);
             } catch (caught) {
                 if (!onThrow) throw caught;
-                return err<ErrorOfYield<Y> | ErrOfReturn<R> | EThrown, OkOfReturn<R>>(onThrow(caught));
+                return err<ErrorOfYield<Y> | ErrOfReturn<R> | EThrown, OkOfReturn<R>>(await onThrow(caught));
             }
         }
 
@@ -141,7 +142,7 @@ export async function task<const Y, const R, EThrown>(
             completion = await abandon(decision);
         } catch (caught) {
             if (!onThrow) throw caught;
-            return err<ErrorOfYield<Y> | ErrOfReturn<R> | EThrown, OkOfReturn<R>>(onThrow(caught));
+            return err<ErrorOfYield<Y> | ErrOfReturn<R> | EThrown, OkOfReturn<R>>(await onThrow(caught));
         }
         if (completion.kind === 'throw') throw completion.error;
         return completion.result;

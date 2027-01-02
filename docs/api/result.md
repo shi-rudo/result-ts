@@ -7,11 +7,11 @@
 - `okIfLazy(condition, okFn, errFn)`: Lazy conditional creation.
 - `Result.ok(value)` / `Result.err(error)`: Static factory variants.
 - `Result.try(fn, errorMapper?)`: Execute a synchronous function and catch exceptions as `Err`. Without `errorMapper` the error is `unknown`.
-- `Result.fromThrowable(fn, errorMapper?)`: Wrap a throwing function and return a function that produces `Result`.
-- `Result.tryAsync(fn, errorMapper?)`: Execute a function, await its return value, and catch exceptions and rejections as `Err`.
+- `Result.fromThrowable(fn, errorMapper?)`: Wrap a throwing function and return a function that produces `Result`. Like `Result.try`, it is synchronous and does not await an `errorMapper`.
+- `Result.tryAsync(fn, errorMapper?)`: Execute a function, await its return value, and catch exceptions and rejections as `Err`. The call awaits an `errorMapper` that returns a promise.
 - `Result.fromNullable(value, fallback)`: Convert `null | undefined` to `Err`.
 - `fromSerialized(data)`: Rebuild a Result from the shape that `.toSerialized()` returns. It checks the envelope, not the payload, so validate foreign payloads first. It throws `InvalidResultStateError` for data in another shape.
-- `Result.fromPromise(promise, errorMapper?)`: Convert a promise, or another thenable such as a lazy database query, to `Promise<Result>`. Rejections become `Err`; exceptions thrown by `errorMapper` are rethrown.
+- `Result.fromPromise(promise, errorMapper?)`: Convert a promise, or another thenable such as a lazy database query, to `Promise<Result>`. Rejections become `Err`. The call awaits an `errorMapper` that returns a promise or another thenable; exceptions thrown by `errorMapper` are rethrown. In a generic wrapper, declare the mapper as `(error: unknown) => E | PromiseLike<E>`, so that `E` is the awaited error also for an async mapper.
 - `Result.sequence(results)`: Convert a tuple or array of Results into a Result of values.
 - `Result.combine(left, right)`: Combine two Results and collect one or both errors in an array.
 - `.toPromise()`: Convert `Ok` to a resolved promise and `Err` to a rejected promise.

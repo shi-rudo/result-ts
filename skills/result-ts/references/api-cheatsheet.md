@@ -25,7 +25,7 @@ const fromMaybe = fromNullable(maybe, 'was nullish'); // Result<string, string>
 
 ## Catching Exceptions and Promises
 
-Without an error mapper the error type is `unknown`. Declaring an explicit error type **requires** the mapper; `fromPromise<T, MyError>(promise)` without one is a compile error. Bugs thrown inside the mapper itself are rethrown, not converted to `Err`.
+Without an error mapper the error type is `unknown`. Declaring an explicit error type **requires** the mapper; `fromPromise<T, MyError>(promise)` without one is a compile error. Bugs thrown inside the mapper itself are rethrown, not converted to `Err`. Functions that return a promise await an async mapper (since 2.1). In a generic wrapper around them, declare the mapper as `(error: unknown) => E | PromiseLike<E>`; with `=> E` an async mapper makes the type claim a promise that the `Err` does not hold. `Result.try`, `fromThrowable`, `tryCatch` and `tryMap` are synchronous, so an async mapper puts the promise itself into the `Err` there.
 
 ```typescript
 import { Result, tryAsync, fromPromise, fromThrowable } from '@shirudo/result';
@@ -244,7 +244,7 @@ const message = await ok<number, string>(1).pipeAsync(
 );
 ```
 
-`filterAsync`, `mapErrAsync`, `tapAsync` and `tryCatchAsync` take the arguments of their sync variants, with callbacks that can return a promise. The error mapper of `tryCatchAsync` is the exception: it stays synchronous, because the operator does not await it. An async mapper compiles and puts the promise itself into the `Err`.
+`filterAsync`, `mapErrAsync`, `tapAsync` and `tryCatchAsync` take the arguments of their sync variants, with callbacks that can return a promise.
 
 ```typescript
 import { ok } from '@shirudo/result';
