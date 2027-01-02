@@ -4,7 +4,8 @@
 
 ### Changed
 
-- `fromPromise()`, `tryAsync()`, `tryCatchAsync`, `tryMapAsync`, `collectFirstOkAsync()` and `collectFirstOkParallelAsync()` await an `errorMapper` that returns a promise, and `task()` awaits `onThrow`. The `Err` held the promise itself, and a rejection of that promise was an unhandled rejection. The `Err` now holds the mapped error, its type is the awaited type, and a rejection of the mapper rejects the call, as an exception in a synchronous mapper does. Code that awaited the promise in `result.error` still works. Code that calls `.then()` on it no longer compiles.
+- `fromPromise()`, `tryAsync()`, `tryCatchAsync`, `tryMapAsync`, `collectFirstOkAsync()` and `collectFirstOkParallelAsync()` await an `errorMapper` that returns a promise, and `task()` awaits `onThrow`. The `Err` held the promise itself, and a rejection of that promise was an unhandled rejection. The `Err` now holds the mapped error, its type is the awaited type, and a rejection of the mapper rejects the call, as an exception in a synchronous mapper does. Code that awaited the promise in `result.error` still works. Code that calls `.then()` on it must use the value instead. The compiler reports such a call, except behind a generic wrapper that passes on a mapper of type `(error: unknown) => E`: with an async mapper, its `E` is still inferred as the promise. Declare the mapper there as `(error: unknown) => E | PromiseLike<E>`.
+- The same functions await every thenable that the mapper returns, as `mapErrAsync` does. An error that has a `then` method of its own, such as a lazy database query, was stored in the `Err` as it is. Return it inside an object, such as `{ query }`, to keep it.
 
 ## 2.0.1 - 2026-12-30
 

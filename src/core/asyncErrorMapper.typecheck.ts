@@ -59,5 +59,13 @@ async function wrap<T, E>(promise: Promise<T>, errorMapper: (error: unknown) => 
     return fromPromise(promise, errorMapper);
 }
 
+// A generic wrapper that accepts an async mapper declares the promise, so that
+// its callers get the awaited error.
+async function wrapAwaitable<T, E>(promise: Promise<T>, errorMapper: (error: unknown) => E | PromiseLike<E>): Promise<Result<T, E>> {
+    return fromPromise(promise, errorMapper);
+}
+const viaWrapper = wrapAwaitable(load(), asyncMapper);
+type AwaitableWrapperGivesTheAwaitedError = Expect<Equal<typeof viaWrapper, Promise<Result<number, Mapped>>>>;
+
 const explicit: Promise<Result<number, Mapped>> = fromPromise<number, Mapped>(load(), asyncMapper);
 const literal: Promise<Result<number, Mapped>> = fromPromise(load(), async () => ({ code: 'mapped' }));
