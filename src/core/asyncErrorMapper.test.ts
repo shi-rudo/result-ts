@@ -81,6 +81,14 @@ describe('a rejection reason that is a thenable', () => {
     });
 });
 
+describe('an errorMapper that returns a thenable', () => {
+    it.each(calls)('is awaited in %s like one that returns a promise', async (_name, call, expected) => {
+        const thenable: PromiseLike<string> = { then: (...handlers) => Promise.resolve('mapped: down').then(...handlers) };
+
+        expect(await call(() => thenable)).toEqual(err(expected));
+    });
+});
+
 describe('several async error mappers', () => {
     it('run one after the other in collectFirstOkAsync, before the next input starts', async () => {
         const log: string[] = [];
@@ -123,6 +131,36 @@ describe('several async error mappers', () => {
         const call = collectFirstOkParallelAsync([Promise.reject('a'), Promise.reject('b')], async reason => { throw reason; });
 
         await expect(call).rejects.toBe('a');
+        await new Promise(resolve => setTimeout(resolve, 0));
+        process.removeListener('unhandledRejection', unhandled);
+        expect(unhandled).not.toHaveBeenCalled();
+    });
+
+    it('do not start in collectFirstOkParallelAsync after one throws synchronously', async () => {
+        const mapped: unknown[] = [];
+
+        const call = collectFirstOkParallelAsync(
+            [Promise.reject('a'), Promise.reject('b'), Promise.reject('c')],
+            (reason): string => {
+                mapped.push(reason);
+                throw reason;
+            },
+        );
+
+        await expect(call).rejects.toBe('a');
+        expect(mapped).toEqual(['a']);
+    });
+
+    it('cause no unhandled rejection when one rejects and a later one throws synchronously', async () => {
+        const unhandled = vi.fn();
+        process.on('unhandledRejection', unhandled);
+
+        const call = collectFirstOkParallelAsync([Promise.reject('a'), Promise.reject('b')], (reason): Promise<string> => {
+            if (reason === 'a') return Promise.reject(reason);
+            throw reason;
+        });
+
+        await expect(call).rejects.toBe('b');
         await new Promise(resolve => setTimeout(resolve, 0));
         process.removeListener('unhandledRejection', unhandled);
         expect(unhandled).not.toHaveBeenCalled();
